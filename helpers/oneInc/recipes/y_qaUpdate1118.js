@@ -92,9 +92,10 @@ module.exports = (api) => {
   // VBR.089 — Aggregate Limits warning at Step 2 (after the payment information is entered, Next).
   const sa = (fn, ...a) => ({ call: [`setupA.${fn}`, ...a] });
   const BI_PAY = [...FULL_PAYMENTS('claimant', 'match:3rd Party Bodily Injury'), { step2: { transactionType: 'Partial Payment', amount: String((1.5 + Math.floor(Math.random() * 40) / 100).toFixed(2)) } }];
-  add('GCCM-1013/VBR/TC-090', 'AUTO_MD_AGED', [sa('setAggregateLimit', 100000), ...BI_PAY, { next: true }],
-    [{ message: { re: /Please review Aggregate Limits/i, present: true } }, sa('closeWizard'), sa('setAggregateLimit', null)],
-    'MD personal auto claim (existing): $100,000 Policy aggregate limit added (removed afterwards); claim cost payment on the third-party Bodily Injury exposure; warning read at Step 2 (Next pressed, no Finish).' + QA);
+  // QA 2026-11-30: the BA set up CPP-PA-01-26-0749516 whose aggregate limit is already exceeded (an added $100k limit never trips it).
+  add('GCCM-1013/VBR/TC-090', 'AGG_LIMIT_QA', [...FULL_PAYMENTS('claimant', 'open'), { step2: { transactionType: 'Partial Payment', amount: '1.00' } }],
+    [{ message: { re: /Please review Aggregate Limits/i, present: true } }, sa('closeWizard')],
+    'BA claim CPP-PA-01-26-0749516 (aggregate limit exceeded); claim cost payment on the open 3rd Party Med Pay line; warning read on Step 2 (Cancel — nothing saved).' + QA);
   // UIF.006 — Mailing Address editable only after "Do you want to edit the Mailing Address?" is ticked.
   add('GCCM-1003/UIF/TC-008', 'AUTO_PA', [...QUICK_DETAILS().slice(0, 1), { call: ['checkOps.toggle', 'Do you want to edit the Mailing Address?'] }],
     [V('Address 1', { editable: true }), V('City', { editable: true }), V('ZIP Code', { editable: true })], 'Quick Payment; the edit checkbox is ticked first, then the mailing address fields (Address 1 / City / ZIP) must be editable.' + QA);

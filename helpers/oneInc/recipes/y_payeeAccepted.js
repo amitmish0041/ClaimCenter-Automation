@@ -19,9 +19,7 @@ module.exports = (api) => {
     'Payee accepted the $1.81 payment as PayPal on the OneInc payee portal; the Issued check was then voided in ClaimCenter (Repost No) and OneInc answered Stopped. The require_manual_void activity reads "Reminder: payment … has reached its final status of Voided. Please take appropriate action."' + RO);
 
   // 787 INT.007 / 1013 UIF.085 — payee rejected the payment → Cancelled, Voided, digital_payment_cancel activity; ClaimsPay Comments.
-  add('GCCM-787/TC/TC-029', 'PAYEE_REJECTED', [OIC('1.86')],
-    [V('OneInc Status', { value: /^Cancelled$/i }), V('Check status', { value: /^Voided$/i }), op('workplan'), V('Workplan activities', { value: /payee rejected|reject/i })],
-    'Payee rejected the $1.86 single-payee payment on the OneInc payee portal (Other reason: "incorrect info").' + RO);
+  // 787 TC-029 removed 2026-11-30: QA blocked it as an INT (payload request) case — see caseReasons.js.
   add('GCCM-1013/UIF/TC-018', 'PAYEE_REJECTED', [OIC('1.86')], [V('ClaimsPay Comments', { value: /\S/ })],
     'Check whose payee rejected it on the OneInc payee portal — OneInc returns the reject reason as ClaimsPay Comments.' + RO);
 
