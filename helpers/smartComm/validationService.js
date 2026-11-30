@@ -33,6 +33,7 @@ const { loginAsAdmin, loginAsUser, openExistingClaim } = require('../claimCenter
 // printPlan (print test): { secondary, returnEnvelope, certifiedMail } - the Recipients-tab choices for this template's ONE scenario.
 // Claims that gave / did not give "Data required to create document not found" in this process (see the worker loop).
 const cannotCreateClaims = new Set();
+const editorErrorClaims = new Map(); // claim -> editor-level ERROR count in this run
 const canCreateClaims = new Set();
 async function validateTemplate(page, { digNumber, recipientEmail, claimNumberOverride, interactive, singleScenario, s3Session, printPlan } = {}) {
   const dig = catalogService.normalizeDig(digNumber);
@@ -198,16 +199,22 @@ async function validateTemplate(page, { digNumber, recipientEmail, claimNumberOv
         // "Data required to create document not found" is about the claim, not the template (PA-PA-01-26-0748059 and
         // -0748058 gave it on DIG12, DIG38, DIG51, DIG129 and DIG194, 2026-11-12/13, while other PA auto claims
         // generated) - run the scenario on its backup claims of the same LOB/State instead.
+        // Ranjith's 253-template run 2026-11-27: PA-PA-01-26-0748059 errored on 59 scenarios in a row (the SmartCOMM editor
+        // never loaded, or ClaimCenter stayed busy so Save Changes could not be clicked) while other PA auto claims worked.
+        // Two such editor errors on one claim in a run = the claim is the problem: switch to its backups like above.
         const firstReason = scenarioResults[i].reason || '';
-        if (scenarioResults[i].status === 'ERROR' && /Data required to create document not found/i.test(firstReason)) {
+        const editorBroken = scenarioResults[i].status === 'ERROR' && /INTERACTIVE_EDITOR_FRAME_NOT_FOUND|name: 'Save Changes'|gw-click-overlay/.test(firstReason);
+        if (editorBroken) editorErrorClaims.set(scenarios[i].testData.claimNumber, (editorErrorClaims.get(scenarios[i].testData.claimNumber) || 0) + 1);
+        const claimBroken = editorBroken && editorErrorClaims.get(scenarios[i].testData.claimNumber) >= 2;
+        if (scenarioResults[i].status === 'ERROR' && (/Data required to create document not found/i.test(firstReason) || claimBroken)) {
           const failedClaim = scenarios[i].testData.claimNumber;
           cannotCreateClaims.add(failedClaim);
           const backups = (scenarios[i].alternates || []).filter((a) => !cannotCreateClaims.has(a.claimNumber))
             .sort((a, b) => Number(canCreateClaims.has(b.claimNumber)) - Number(canCreateClaims.has(a.claimNumber)));
           for (const alt of backups) {
-            console.log(`[SmartComm] ${scenarios[i].scenarioId}: claim ${failedClaim} cannot create this document ("Data required to create document not found") — trying backup claim ${alt.claimNumber}.`);
+            console.log(`[SmartComm] ${scenarios[i].scenarioId}: claim ${failedClaim} cannot create this document (${claimBroken ? 'its SmartCOMM editor keeps failing' : '"Data required to create document not found"'}) — trying backup claim ${alt.claimNumber}.`);
             const again = await runScenario(workerPage, { template, scenario: { ...scenarios[i], testData: alt }, requirements, recipientEmail, variant, mentionsFraudLanguage, freeFormFields, interactive, s3Session, sourceFile, printPlan });
-            if (again.status === 'ERROR' && /Data required to create document not found/i.test(again.reason || '')) { cannotCreateClaims.add(alt.claimNumber); continue; }
+            if (again.status === 'ERROR' && /Data required to create document not found|INTERACTIVE_EDITOR_FRAME_NOT_FOUND|name: 'Save Changes'|gw-click-overlay/i.test(again.reason || '')) { cannotCreateClaims.add(alt.claimNumber); continue; }
             scenarioResults[i] = { ...again, originalClaimNumber: swappedFrom || failedClaim, retriedAfter: firstReason };
             break;
           }

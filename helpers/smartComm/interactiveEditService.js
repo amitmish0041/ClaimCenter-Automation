@@ -844,7 +844,11 @@ async function dismissAnyPopups(page, { log = console.log, maxSeconds = 10 } = {
 }
 
 async function saveChanges(page, { log = console.log } = {}) {
-  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+  // 2026-11-27 (43 scenarios): ClaimCenter's busy overlay (#gw-click-overlay.gw-disable-click) stayed over the page for
+  // the whole 30s click. Wait up to 90s for ClaimCenter to finish before clicking.
+  await page.waitForFunction(() => { const o = document.getElementById('gw-click-overlay'); return !o || !o.classList.contains('gw-disable-click'); }, null, { timeout: 90_000 })
+    .catch(() => log('[Interactive] ClaimCenter still busy after 90s — trying Save Changes anyway'));
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click({ timeout: 60_000 });
   await dismissAnyPopups(page, { log });
 }
 
