@@ -35,6 +35,14 @@ const { loginAsAdmin, loginAsUser, openExistingClaim } = require('../claimCenter
 const cannotCreateClaims = new Set();
 const editorErrorClaims = new Map(); // claim -> editor-level ERROR count in this run
 const canCreateClaims = new Set();
+// Claims whose SmartCOMM editor failed are remembered on the team share for 7 days (2026-12-01: single-template runs
+// by Ranjith/Saravanan kept starting on PA-PA-01-26-0748059 because the in-run memory above starts empty each run).
+const BAD_CLAIMS_FILE = path.join(process.env.SMARTCOMM_RUN_HISTORY_DIR || 'V:\Amit Int\SmartComm\run-history', 'bad-claims.json');
+function readBadClaims() { try { return JSON.parse(fs.readFileSync(BAD_CLAIMS_FILE, 'utf8')); } catch { return {}; } }
+for (const [c, when] of Object.entries(readBadClaims())) if (Date.now() - Date.parse(when) < 7 * 864e5) cannotCreateClaims.add(c);
+function rememberBadClaim(claim) {
+  try { const all = readBadClaims(); all[claim] = new Date().toISOString(); fs.writeFileSync(BAD_CLAIMS_FILE, JSON.stringify(all, null, 1)); } catch { /* share not reachable: in-run memory still applies */ }
+}
 async function validateTemplate(page, { digNumber, recipientEmail, claimNumberOverride, interactive, singleScenario, s3Session, printPlan } = {}) {
   const dig = catalogService.normalizeDig(digNumber);
   let template = catalogService.getTemplate(dig);
@@ -168,7 +176,8 @@ async function validateTemplate(page, { digNumber, recipientEmail, claimNumberOv
         // A claim that already gave "Data required to create document not found" in this run is not tried again when
         // a backup claim is known to generate (full sweep 2026-11-14: PA-PA-01-26-0748059 and its first two backups
         // failed on 105 templates while -0748055 generated) - the scenario starts on that backup instead.
-        const knownGood = cannotCreateClaims.has(scenarios[i].testData.claimNumber) && (scenarios[i].alternates || []).find((a) => canCreateClaims.has(a.claimNumber));
+        const alts = scenarios[i].alternates || [];
+        const knownGood = cannotCreateClaims.has(scenarios[i].testData.claimNumber) && (alts.find((a) => canCreateClaims.has(a.claimNumber)) || alts.find((a) => !cannotCreateClaims.has(a.claimNumber)));
         const swappedFrom = knownGood ? scenarios[i].testData.claimNumber : null;
         if (knownGood) {
           console.log(`[SmartComm] ${scenarios[i].scenarioId}: claim ${swappedFrom} could not create documents earlier in this run — using backup claim ${knownGood.claimNumber}.`);
@@ -205,16 +214,17 @@ async function validateTemplate(page, { digNumber, recipientEmail, claimNumberOv
         const firstReason = scenarioResults[i].reason || '';
         const editorBroken = scenarioResults[i].status === 'ERROR' && /INTERACTIVE_EDITOR_FRAME_NOT_FOUND|name: 'Save Changes'|gw-click-overlay/.test(firstReason);
         if (editorBroken) editorErrorClaims.set(scenarios[i].testData.claimNumber, (editorErrorClaims.get(scenarios[i].testData.claimNumber) || 0) + 1);
-        const claimBroken = editorBroken && editorErrorClaims.get(scenarios[i].testData.claimNumber) >= 2;
+        const claimBroken = editorBroken; // first editor error switches to backups (a single-template run never reached 2)
         if (scenarioResults[i].status === 'ERROR' && (/Data required to create document not found/i.test(firstReason) || claimBroken)) {
           const failedClaim = scenarios[i].testData.claimNumber;
           cannotCreateClaims.add(failedClaim);
+          rememberBadClaim(failedClaim);
           const backups = (scenarios[i].alternates || []).filter((a) => !cannotCreateClaims.has(a.claimNumber))
             .sort((a, b) => Number(canCreateClaims.has(b.claimNumber)) - Number(canCreateClaims.has(a.claimNumber)));
           for (const alt of backups) {
             console.log(`[SmartComm] ${scenarios[i].scenarioId}: claim ${failedClaim} cannot create this document (${claimBroken ? 'its SmartCOMM editor keeps failing' : '"Data required to create document not found"'}) — trying backup claim ${alt.claimNumber}.`);
             const again = await runScenario(workerPage, { template, scenario: { ...scenarios[i], testData: alt }, requirements, recipientEmail, variant, mentionsFraudLanguage, freeFormFields, interactive, s3Session, sourceFile, printPlan });
-            if (again.status === 'ERROR' && /Data required to create document not found|INTERACTIVE_EDITOR_FRAME_NOT_FOUND|name: 'Save Changes'|gw-click-overlay/i.test(again.reason || '')) { cannotCreateClaims.add(alt.claimNumber); continue; }
+            if (again.status === 'ERROR' && /Data required to create document not found|INTERACTIVE_EDITOR_FRAME_NOT_FOUND|name: 'Save Changes'|gw-click-overlay/i.test(again.reason || '')) { cannotCreateClaims.add(alt.claimNumber); rememberBadClaim(alt.claimNumber); continue; }
             scenarioResults[i] = { ...again, originalClaimNumber: swappedFrom || failedClaim, retriedAfter: firstReason };
             break;
           }
