@@ -243,6 +243,7 @@ module.exports = (api) => {
     op('escalateChecks', '1.71'), pc('oneIncPayment', { fields: ['Payment Status', 'Payment Method'], amount: '1.71', waitMin: 20 }),
     em('waitEmail', { kind: 'issued', waitMin: 45 }), em('openAcceptPayment'), em('acceptPayment', 'Direct Deposit'),
     em('waitAccepted', { amount: '1.71', waitMin: 20 })],
-  [V('Confirmed Payment Method', { value: /\S/ }), V('ClaimsPay Method Id', { value: /\S/ })],
+  // ClaimsPay Method Id is on Additional Payment Details, not the check summary (as 1008 APD TC-001) — 2026-12-01.
+  [V('Confirmed Payment Method', { value: /\S/ }), op('openAPD'), V('ClaimsPay Method Id', { value: /\S/ })],
   'New PA auto claim (insured\'s e-mail = QA mailbox, mobile = ONEINC_CONTACT_MOBILE). $1.71 Full Check to the insured, sent to OneInc; waits for the OneInc "Issued a Digital Payment" e-mail in Outlook, opens Accept Payment, passes the texted verification code (handed over with scripts/oneIncCode.js) and accepts by Direct Deposit (Bank account, the suite\'s test account); once ClaimCenter shows the Confirmed Payment Method the check must show a filled ClaimsPay Method Id. Runs only on the machine whose Outlook holds the QA mailbox, with someone holding the payee\'s phone.');
 };
