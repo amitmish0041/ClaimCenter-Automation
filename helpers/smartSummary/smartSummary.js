@@ -156,12 +156,12 @@ async function readDocuments(fr) {
 }
 
 /** Select documents whose row text matches `match` (RegExp) and click Summarize; waits for a generated summary. */
-async function summarizeDocuments(fr, match, { timeout = 300000 } = {}) {
+async function summarizeDocuments(fr, match, { timeout = 300000, limit = Infinity } = {}) {
   await tab(fr, 'Documents');
   const rows = fr.locator('table tbody tr, [role=row]');
   const n = await rows.count();
   let picked = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && picked < limit; i++) {
     const r = rows.nth(i);
     const t = await r.innerText().catch(() => '');
     if (!match.test(t)) continue;

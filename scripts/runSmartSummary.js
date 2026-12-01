@@ -3,6 +3,8 @@
  * scripts/runSmartSummary.js - CC Cloud FE, UC-4 Smart Summarization (Smart Claim Overview), cases FE-SS-001..018.
  *
  *   CC_TIER=dev node scripts/runSmartSummary.js [--only=FE-SS-004,FE-SS-007] [--topsheet=<claim>] [--nodata=<claim>] [--docs=<claim>]
+ *     [--docclaims=<claim,claim>] (claims holding ImageRight test documents) [--largenotes=<claim>] [--notes=110]
+ *   Cases + Jira story mapping: helpers/smartSummary/cases.js. SLA thresholds: SS_SLA_FE_SS_059..064 (seconds).
  *
  * Needs the Smart Claim Overview SSO session (scripts/smartSummarySso.js, headed, once per tier).
  * Writes results/summarization/run-<tier>-<stamp>/{results.json, *.png, SmartSummary_<tier>_<stamp>.xlsx}.
@@ -28,16 +30,22 @@ const CLAIMS = {
   topsheet: arg('topsheet') || fromPool('topsheet') || 'CA-IN-04-26-0000745',
   nodata: arg('nodata') || fromPool('nodata') || 'CA-IN-04-26-0000746',
   existing: arg('docs') || 'CA-IN-04-26-0000201',
+  largenotes: arg('largenotes') || fromPool('largenotes') || '',
 };
+const NOTE_TARGET = Number(arg('notes') || 110);
 const LOSS_DESC = /rear-ended|red light|neck pain/i; // what the FNOL description of the topsheet claim says
 const ONLY = arg('only') ? new Set(arg('only').split(',')) : null;
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = path.join('results', 'summarization', `run-${TIER}-${stamp}`);
 fs.mkdirSync(OUT, { recursive: true });
 
+const { CASES, STORY_TITLES } = require('../helpers/smartSummary/cases');
+const CASE = Object.fromEntries(CASES.map((c) => [c.id, c]));
+const timings = []; // { metric, ms, claim, id, note } - feeds the SLA cases (GCCM-1099) and the SLA sheet
+const timing = (metric, ms, claim, id = '', note = '') => { if (ms) timings.push({ metric, ms, claim, id, note }); };
 const results = [];
 const rec = (id, title, claim, verdict, checks, notes = '', extra = {}) => {
-  results.push({ id, title, claim, verdict, checks, notes, ...extra });
+  results.push({ id, story: (CASE[id] || {}).story || '', title, claim, verdict, checks, notes, ...extra });
   console.log(`${id} ${verdict}${notes ? ' - ' + notes.slice(0, 140) : ''}`);
 };
 const check = (name, ok, expected, actual) => ({ name, result: ok === null ? 'REVIEW' : ok ? 'PASS' : 'FAIL', expected, actual: String(actual ?? '').slice(0, 600) });
@@ -55,7 +63,9 @@ async function withClaim(browser, claim, fn) {
   try {
     await ss.openClaim(page, claim);
     const header = await ss.claimHeader(page);
+    const t0 = Date.now();
     const fr = await ss.openSummarizer(page);
+    timing('overviewLoad', Date.now() - t0, claim);
     return await fn({ page, fr, header });
   } finally { await ss.saveSession(ctx); await ctx.close(); }
 }
@@ -128,7 +138,7 @@ async function run() {
         }
         await shot(page, 'FE-SS-007-after-note');
         c.push(check('(b) after the note: summary flagged as changed / Regenerate offered', !/up to date/i.test(b1.summaryStatus) || b1.regenerateEnabled, 'Out of date and/or Regenerate enabled (within 5 min)', `${b1.summaryStatus}, Regenerate ${b1.regenerateEnabled ? 'enabled' : 'disabled'} after ${Math.round((Date.now() - t0) / 1000)}s`));
-        const r = await ss.regenerate(fr2);
+        const r = await ss.regenerate(fr2); timing("regenerate", r.ms, CLAIMS.topsheet, "FE-SS-007");
         await shot(page, 'FE-SS-007-regenerated');
         c.push(check('(b) Regenerate produced a new summary', r.clicked && r.after.generatedAt !== a.generatedAt, `new Generated stamp (was ${a.generatedAt})`, `${r.after.generatedAt} (statuses seen: ${r.statuses.join(' > ')}, ${Math.round((r.ms || 0) / 1000)}s)`));
         c.push(check('(b) New summary uses the new note', /statement|urgent care|stiff|struck from behind/i.test(r.after.summaryText), 'mentions the recorded statement / urgent care', r.after.whatHappened));
@@ -153,7 +163,7 @@ async function run() {
           if (o0.regenerateEnabled || Date.now() - t0 > 300000) break;
           await page.waitForTimeout(20000);
         }
-        const r = await ss.regenerate(fr);
+        const r = await ss.regenerate(fr); timing("regenerate", r.ms, CLAIMS.topsheet, "FE-SS-016");
         await shot(page, 'FE-SS-016-regenerated');
         const o = r.after;
         c.push(check('Conflict flagged (Claim Intel Signals or summary)', /inconsisten|conflict|discrepan|contradict|differ|disput/i.test(o.intelSignals + ' ' + o.summaryText.replace(/SS-0dd automation:/g, '')), 'Inconsistency between the statement and the loss description is flagged', `Signals: ${o.intelSignals} || Summary: ${o.whatHappened}`));
@@ -179,61 +189,138 @@ async function run() {
       });
     }
 
-    // ── Document cases: need documents on the claim (Summarizer > Documents) ───────────────────────────────────────
-    const docCases = [
-      ['FE-SS-001', 'Classify + extract: Police Report (text PDF)', /police|crash|accident report/i],
-      ['FE-SS-002', 'Extract content from scanned PDF / photo (OCR)', /scan|photo|jpg|jpeg|png|image/i],
-      ['FE-SS-003', 'Unsupported files are skipped (video, zip)', /mp4|mov|avi|zip|video/i],
-      ['FE-SS-008', 'Police Report summary', /police|crash/i],
-      ['FE-SS-009', 'Vehicle Damage / appraisal summary', /apprais|estimate|damage/i],
-      ['FE-SS-010', 'Medical Report summary', /medical|treatment|hospital|physician/i],
-      ['FE-SS-011', 'Attorney / litigation docs not summarized', /attorney|letter of rep|summons|complaint|suit/i],
-      ['FE-SS-012', 'Document revision creates a new version', /./],
-      ['FE-SS-013', 'Document deletion', /./],
-      ['FE-SS-015', 'Statements link to the source doc/version', /./],
-    ].filter(([id]) => want(id));
+    // ── Document cases (GCCM-1092/1094/1095/1096/1097/1100): catalog-driven, need ImageRight documents on a claim ──────
+    // A document is matched by its case tag in the name ("SS-031 ...") first, then by the case's `match` regex.
+    const docCases = CASES.filter((c) => c.kind === 'doc' && want(c.id));
     if (docCases.length) {
-      for (const claim of [CLAIMS.existing, CLAIMS.topsheet]) {
-        await withClaim(browser, claim, async ({ fr }) => { docState[claim] = await ss.readDocuments(fr); });
+      const docClaims = [...new Set([...(arg('docclaims') ? arg('docclaims').split(',') : []), CLAIMS.existing, CLAIMS.topsheet].filter(Boolean))];
+      for (const claim of docClaims) {
+        await withClaim(browser, claim, async ({ fr }) => { docState[claim] = await ss.readDocuments(fr); }).catch((e) => { docState[claim] = { none: true, rows: [], err: e.message }; });
       }
-      const withDocs = Object.entries(docState).find(([, d]) => !d.none);
-      for (const [id, title, re] of docCases) {
-        if (!withDocs) { rec(id, title, Object.keys(docState).join(', '), 'BLOCKED', [check('Documents on the claim (Summarizer > Documents)', false, 'At least one matching document', 'No documents found for this claim')], BLOCK_UPLOAD); continue; }
-        const [claim, d] = withDocs;
-        if (!d.rows.some((r) => re.test(r))) { rec(id, title, claim, 'BLOCKED', [check('Matching document on the claim', false, String(re), d.rows.join(' / '))], 'No document of this kind on the claim. ' + BLOCK_UPLOAD); continue; }
-        await withClaim(browser, claim, async ({ page, fr }) => {
-          const r = await ss.summarizeDocuments(fr, re);
+      const tagRe = (id) => new RegExp('\\b' + id.replace(/^FE-/, '') + '\\b', 'i');
+      const findDoc = (cs) => {
+        for (const re of [tagRe(cs.id), cs.match]) {
+          const hit = Object.entries(docState).find(([, d]) => !d.none && d.rows.some((r) => re.test(r)));
+          if (hit) return { claim: hit[0], re };
+        }
+        return null;
+      };
+      const anyDocs = Object.values(docState).some((d) => !d.none);
+      for (const cs of docCases) {
+        const f = findDoc(cs);
+        if (!f) {
+          rec(cs.id, cs.title, docClaims.join(', '), 'BLOCKED', [check('Matching document on the claim', false, `${cs.data} (name it "${cs.id.replace(/^FE-/, '')} ..." or matching ${cs.match})`, anyDocs ? 'no matching document' : 'No documents found')], (anyDocs ? 'No document of this kind on the claims. ' : '') + BLOCK_UPLOAD);
+          continue;
+        }
+        await withClaim(browser, f.claim, async ({ page, fr }) => {
+          const r = await ss.summarizeDocuments(fr, f.re, { limit: cs.multi || Infinity, timeout: cs.expectSkip ? 120000 : 300000 });
+          timing(cs.multi ? 'docSummarizeMulti' : 'docSummarize', r.ms, f.claim, cs.id, [cs.sizeMb && `${cs.sizeMb} MB`, cs.pages && `${cs.pages} pages`, r.picked && `${r.picked} doc(s)`].filter(Boolean).join(', '));
           const ds = await ss.readDocumentSummary(fr);
-          await shot(page, id + '-docsummary');
-          const c = [
-            check('Document(s) selected and summarized', r.picked > 0 && r.after !== r.before, 'Generated summaries list updated', r.after),
-            check('Document Summary tab enabled', ds.enabled, 'enabled', ds.enabled),
-            check('Content reviewed by a person', null, title, ds.raw.slice(0, 1500)),
-          ];
-          if (id === 'FE-SS-015') c.push(check('Summary links to its source documents', (ds.links || []).length > 0, 'links to the source document/version', JSON.stringify(ds.links || []).slice(0, 400)));
-          rec(id, title, claim, verdictOf(c), c);
+          await shot(page, cs.id + '-docsummary');
+          const body = ds.raw || '';
+          let c;
+          if (cs.expectSkip) {
+            c = [
+              check('Document selected', r.picked > 0, 'matching document present', r.picked),
+              check('Not summarized (skipped / clear message)', r.after === r.before || /not supported|unsupported|skipp|excluded|cannot/i.test(body + r.after), 'skipped or an "unsupported" message, no summary text', String(r.after).slice(0, 300)),
+            ];
+          } else {
+            c = [
+              check('Document(s) selected and summarized', r.picked > 0 && r.after !== r.before, 'Generated summaries list updated', r.after),
+              check('Document Summary tab enabled', ds.enabled, 'enabled', ds.enabled),
+              check('Summary is not empty', body.replace(/\s+/g, ' ').length > 200, '> 200 characters of summary', body.length),
+            ];
+            if (cs.expect && cs.expect.length) {
+              const found = cs.expect.filter((k) => body.toLowerCase().includes(k));
+              c.push(check('Key content present', found.length > 0, cs.expect.join(' / '), found.join(', ') || 'none'));
+            }
+            if (cs.multi) c.push(check(`${cs.multi} documents summarized together`, r.picked >= cs.multi, `${cs.multi} selected`, r.picked));
+            if (cs.needLinks) c.push(check('Summary links to its source documents', (ds.links || []).length > 0, 'links to the source document/version', JSON.stringify(ds.links || []).slice(0, 400)));
+            c.push(check('Content reviewed by a person', null, cs.title, body.slice(0, 1500)));
+          }
+          rec(cs.id, cs.title, f.claim, verdictOf(c), c, '', { ms: r.ms });
+        });
+      }
+    }
+
+    // ── GCCM-1105 Larger claim notes: claim seeded with ~110 notes (planted facts early / middle / late) ─────────────
+    const bulkIds = CASES.filter((c) => c.kind === 'bulk').map((c) => c.id).filter(want);
+    if (bulkIds.length) {
+      if (!CLAIMS.largenotes) {
+        bulkIds.forEach((id) => rec(id, CASE[id].title, '', 'BLOCKED', [], `No large-notes claim: file one with "node results/summarization/fileDevClaim.js largenotes" (tag largenotes) or pass --largenotes=<claim>.`));
+      } else {
+        const PLANT = { 3: 'Rental car with Enterprise authorized for 14 days at $45/day.', 55: 'Subrogation demand of $12,850 sent to Hartford for the trailer damage.', 108: 'Settlement offer of $8,400 accepted by the claimant on the BI exposure.' };
+        const KEYS = { early: /enterprise|rental/i, middle: /12,?850|subrogation|hartford/i, late: /8,?400|settlement/i };
+        const poolFile = 'results/summarization/devPool.json';
+        const entry = pool.find((x) => x.cn === CLAIMS.largenotes) || null;
+        const have = (entry && entry.notesSeeded) || Number(arg('notesseeded') || 0);
+        if (have < NOTE_TARGET) {
+          const topics = ['Called insured, left voicemail.', 'Reviewed photos from the insured.', 'Diary: follow up with appraiser.', 'Spoke with the other driver; no change in account.', 'Received repair status update from the shop.', 'Supervisor review: reserves adequate.', 'Medical bills received, forwarded to bill review.', 'Recorded statement scheduled.'];
+          const ctx = await ss.newContext(browser); const page = await ctx.newPage();
+          try {
+            await ss.openClaim(page, CLAIMS.largenotes);
+            let n = have;
+            for (let i = have + 1; i <= NOTE_TARGET; i++) {
+              const body = `Note ${i}: ${PLANT[i] || topics[i % topics.length]}`;
+              if (await ss.addNote(page, { subject: `SS-1105 note ${i}`, body })) n = i;
+              if (entry && i % 10 === 0) { entry.notesSeeded = n; fs.writeFileSync(poolFile, JSON.stringify(pool, null, 1)); }
+            }
+            if (entry) { entry.notesSeeded = n; fs.writeFileSync(poolFile, JSON.stringify(pool, null, 1)); }
+            console.log(`seeded notes on ${CLAIMS.largenotes}: ${n}`);
+          } finally { await ss.saveSession(ctx); await ctx.close(); }
+        }
+        await withClaim(browser, CLAIMS.largenotes, async ({ page, fr }) => {
+          let o = await ss.readOverview(fr);
+          let rg = null;
+          if (o.regenerateEnabled) { rg = await ss.regenerate(fr); o = await ss.readOverview(fr); timing('regenerateLarge', rg.ms, CLAIMS.largenotes, 'FE-SS-058', `${NOTE_TARGET} notes`); }
+          await shot(page, 'FE-SS-056-large-notes');
+          const s = o.whatHappened || o.summaryText || '';
+          if (want('FE-SS-056')) { const c = [check('Summary generated', s.length > 200, 'non-empty summary', s.length), check('Status settled', /up to date/i.test(o.summaryStatus), 'Up to date', o.summaryStatus), check('Content reviewed by a person', null, 'Coherent summary of a long file', s.slice(0, 1500))]; rec('FE-SS-056', CASE['FE-SS-056'].title, CLAIMS.largenotes, verdictOf(c), c); }
+          if (want('FE-SS-057')) { const c = Object.entries(KEYS).map(([k, re]) => check(`Fact from ${k} notes kept`, re.test(s), String(re), (s.match(re) || ['missing'])[0])); rec('FE-SS-057', CASE['FE-SS-057'].title, CLAIMS.largenotes, verdictOf(c), c, '', { summary: s }); }
+          if (want('FE-SS-058')) {
+            const ok = await ss.addNote(page, { subject: 'SS-1105 regen', body: `Note ${NOTE_TARGET + 1}: claimant returned the rental car.` });
+            const fr2 = await ss.openSummarizer(page);
+            let r = null; const t0 = Date.now();
+            while (Date.now() - t0 < 300000) { const x = await ss.readOverview(fr2); if (x.regenerateEnabled) { r = await ss.regenerate(fr2); break; } await page.waitForTimeout(20000); }
+            if (r) timing('regenerateLarge', r.ms, CLAIMS.largenotes, 'FE-SS-058', `${NOTE_TARGET + 1} notes`);
+            const c = [check('Note added', ok, 'saved', ok), check('Regenerate completed', !!(r && r.clicked), 'regenerated', r ? `${Math.round(r.ms / 1000)}s` : 'Regenerate never enabled in 5 min')];
+            rec('FE-SS-058', CASE['FE-SS-058'].title, CLAIMS.largenotes, verdictOf(c), c, '', { ms: r && r.ms });
+          }
         });
       }
     }
 
     // ── Cases this harness cannot run unattended ───────────────────────────────────────────────────────────────────
     if (want('FE-SS-014')) rec('FE-SS-014', 'Permission-controlled access', '', 'BLOCKED', [], 'Needs an SSO sign-in to the Smart Claim Overview as each role (adjuster, supervisor, no-access user, su); only one SSO identity is saved.');
-    if (want('FE-SS-017')) rec('FE-SS-017', 'Large commercial auto file (100+ docs/notes)', '', 'BLOCKED', [], `No CA claim with 100+ documents/notes on ${TIER.toUpperCase()}; the DEV claims have none (documents need ImageRight).`);
+    if (want('FE-SS-017')) rec('FE-SS-017', CASE['FE-SS-017'].title, '', 'BLOCKED', [], `No CA claim with 100+ documents/notes on ${TIER.toUpperCase()}; the DEV claims have none (documents need ImageRight).`);
 
     // ── Coverage Analysis tab (UC-2) captured for reference on the existing claim ─────────────────────────────────
     if (want('COV')) {
       await withClaim(browser, CLAIMS.existing, async ({ page, fr }) => {
-        const cv = await ss.readCoverage(fr);
+        const cv = await ss.readCoverage(fr); timing("coverage", cv.ms, CLAIMS.existing, "COV");
         await shot(page, 'COV-coverage-analysis');
         rec('COV', 'Coverage Analysis tab renders (reference, UC-2)', CLAIMS.existing, cv.done ? 'REVIEW' : 'FAIL', [check('Analysis finished', cv.done, 'report rendered', `${Math.round(cv.ms / 1000)}s`), check('Report content', null, 'coverage verdict per exposure', cv.raw.slice(0, 1500))]);
       });
     }
+
+    // ── GCCM-1099 SLA timings (from this run) + GCCM-1101 business sign-off ──────────────────────────────────────────
+    for (const cs of CASES.filter((c) => c.kind === 'sla' && want(c.id))) {
+      const t = timings.filter((x) => x.metric === cs.metric);
+      if (!t.length) { rec(cs.id, cs.title, '', 'BLOCKED', [], `No ${cs.metric} timing in this run (the cases that produce it did not run or were blocked).`); continue; }
+      const secs = t.map((x) => x.ms / 1000).sort((a, b) => a - b);
+      const p = (q) => secs[Math.min(secs.length - 1, Math.floor(q * secs.length))];
+      const limit = Number(process.env['SS_SLA_' + cs.id.replace(/-/g, '_')] || 0);
+      const stats = `n=${secs.length} min=${secs[0].toFixed(1)}s median=${p(0.5).toFixed(1)}s p90=${p(0.9).toFixed(1)}s max=${secs[secs.length - 1].toFixed(1)}s`;
+      const c = [check(limit ? `Within agreed SLA (${limit}s)` : 'SLA threshold (to be agreed in GCCM-1101)', limit ? secs[secs.length - 1] <= limit : null, limit ? `<= ${limit}s` : 'proposal: p90 + margin', stats)];
+      rec(cs.id, cs.title, [...new Set(t.map((x) => x.claim))].join(', '), verdictOf(c), c, stats);
+    }
+    if (want('FE-SS-065')) rec('FE-SS-065', CASE['FE-SS-065'].title, '', 'REVIEW', [check('Business sign-off', null, 'thresholds agreed', 'Use the SLA sheet of this workbook; set SS_SLA_FE_SS_059..064 once agreed so later runs pass/fail against them')], 'Manual: business sign-off on the SLA sheet.');
   } catch (e) {
     rec('RUN', 'Harness', '', /SSO_EXPIRED/.test(e.message) ? 'BLOCKED' : 'ERROR', [], e.message.split('\n')[0]);
   } finally {
     await browser.close();
   }
-  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ tier: TIER, at: new Date().toISOString(), claims: CLAIMS, results }, null, 1));
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ tier: TIER, at: new Date().toISOString(), claims: CLAIMS, results, timings }, null, 1));
   await writeXlsx();
   const n = (v) => results.filter((r) => r.verdict === v).length;
   console.log(JSON.stringify({ out: OUT, PASS: n('PASS'), FAIL: n('FAIL'), REVIEW: n('REVIEW'), BLOCKED: n('BLOCKED'), ERROR: n('ERROR') }));
@@ -242,20 +329,29 @@ async function run() {
 async function writeXlsx() {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Results');
-  ws.columns = [{ header: 'Case', width: 12 }, { header: 'Title', width: 40 }, { header: 'Claim', width: 22 }, { header: 'Verdict', width: 10 }, { header: 'Notes', width: 80 }];
   const fill = { PASS: 'FFC6EFCE', FAIL: 'FFFFC7CE', REVIEW: 'FFFFEB9C', BLOCKED: 'FFD9D9D9', ERROR: 'FFFFC7CE' };
+  const paint = (cell, v) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill[v] || 'FFFFFFFF' } }; };
+  // Stories: one row per Jira story with its case counts
+  const st = wb.addWorksheet('Stories');
+  st.columns = [{ header: 'Story', width: 12 }, { header: 'Title', width: 60 }, { header: 'Cases', width: 8 }, { header: 'PASS', width: 7 }, { header: 'FAIL', width: 7 }, { header: 'REVIEW', width: 8 }, { header: 'BLOCKED', width: 9 }, { header: 'Case IDs', width: 60 }];
+  for (const [key, title] of Object.entries(STORY_TITLES)) {
+    const rs = results.filter((r) => r.story === key);
+    const n = (v) => rs.filter((r) => r.verdict === v).length;
+    st.addRow([key, title, rs.length, n('PASS'), n('FAIL'), n('REVIEW'), n('BLOCKED'), rs.map((r) => r.id).join(', ')]);
+  }
+  const ws = wb.addWorksheet('Results');
+  ws.columns = [{ header: 'Case', width: 12 }, { header: 'Story', width: 12 }, { header: 'Title', width: 44 }, { header: 'Claim', width: 22 }, { header: 'Verdict', width: 10 }, { header: 'Time (s)', width: 9 }, { header: 'Notes', width: 80 }];
   for (const r of results) {
-    const row = ws.addRow([r.id, r.title, r.claim, r.verdict, r.notes || r.checks.filter((c) => c.result !== 'PASS').map((c) => `${c.name}: ${c.result}`).join('; ')]);
-    row.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill[r.verdict] || 'FFFFFFFF' } };
+    const row = ws.addRow([r.id, r.story, r.title, r.claim, r.verdict, r.ms ? Math.round(r.ms / 1000) : '', r.notes || r.checks.filter((c) => c.result !== 'PASS').map((c) => `${c.name}: ${c.result}`).join('; ')]);
+    paint(row.getCell(5), r.verdict);
   }
   const wc = wb.addWorksheet('Checks');
   wc.columns = [{ header: 'Case', width: 12 }, { header: 'Check', width: 50 }, { header: 'Result', width: 10 }, { header: 'Expected', width: 45 }, { header: 'Actual', width: 100 }];
-  for (const r of results) for (const c of r.checks) {
-    const row = wc.addRow([r.id, c.name, c.result, c.expected, c.actual]);
-    row.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill[c.result] || 'FFFFFFFF' } };
-  }
-  for (const w of [ws, wc]) { w.getRow(1).font = { bold: true }; w.views = [{ state: 'frozen', ySplit: 1 }]; w.eachRow((row) => { row.alignment = { vertical: 'top', wrapText: true }; }); }
+  for (const r of results) for (const c of r.checks) paint(wc.addRow([r.id, c.name, c.result, c.expected, c.actual]).getCell(3), c.result);
+  const sl = wb.addWorksheet('SLA timings');
+  sl.columns = [{ header: 'Metric', width: 20 }, { header: 'Case', width: 12 }, { header: 'Claim', width: 22 }, { header: 'Seconds', width: 9 }, { header: 'Detail', width: 40 }];
+  for (const t of timings) sl.addRow([t.metric, t.id, t.claim, Math.round(t.ms / 100) / 10, t.note]);
+  for (const w of [st, ws, wc, sl]) { w.getRow(1).font = { bold: true }; w.views = [{ state: 'frozen', ySplit: 1 }]; w.eachRow((row) => { row.alignment = { vertical: 'top', wrapText: true }; }); }
   await wb.xlsx.writeFile(path.join(OUT, `SmartSummary_${TIER}_${stamp}.xlsx`));
 }
 
