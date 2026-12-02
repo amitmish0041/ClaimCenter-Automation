@@ -119,6 +119,13 @@ async function main() {
       console.log(`[Bulk] (${i + 1}/${digList.length}) ${dig} — already done, skipping.`);
       continue;
     }
+    // SMARTCOMM_BULK_STOP_AT=HH:MM (scheduled print-test window, 2026-12-02): start no template after that time; the
+    // results so far still get the Jira mapping and the report.
+    const stopAt = /^(\d{1,2}):(\d{2})$/.exec(process.env.SMARTCOMM_BULK_STOP_AT || '');
+    if (stopAt && new Date().getHours() * 60 + new Date().getMinutes() >= +stopAt[1] * 60 + +stopAt[2]) {
+      console.log(`[Bulk] Stop time ${stopAt[0]} reached — ${digList.length - i} template(s) not started.`);
+      break;
+    }
     console.log(`\n[Bulk] (${i + 1}/${digList.length}) ${dig} — starting...`);
     try {
       const result = await validationService.validateTemplate(page, { digNumber: dig, recipientEmail, interactive, singleScenario, s3Session, printPlan: printPlans ? printPlans[catalogService.normalizeDig(dig)] : undefined });
