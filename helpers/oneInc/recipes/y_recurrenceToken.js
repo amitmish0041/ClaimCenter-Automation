@@ -36,8 +36,12 @@ module.exports = (api) => {
   both(null, '215', 'REC_WC', [OPEN(WC)], [V('ClaimsPay Method', { value: STORED })], NOTE_WC + 'CPD.004: ClaimsPay Method must not default to Customer Choice. ' + RO);
 
   // CPD.007 — WC indemnity: ClaimsPay Type Contact(s), ClaimsPay Method = the stored method; a manual Customer Choice sticks.
-  both('043', '220', 'REC_WC', [OPEN(WC)], [V('ClaimsPay Type', { value: /^Contact\(s\)$/i }), V('ClaimsPay Method', { value: STORED })],
-    NOTE_WC + 'ClaimsPay Type must default to Contact(s) and ClaimsPay Method to the stored (Direct Deposit) method. ' + RO);
+  // User 2026-12-03: a ClaimsPay Method default mismatch is recorded but must not end the case — the rest of the recurring set
+  // is still checked (2nd and last scheduled checks' Requested ClaimsPay Method, read-only).
+  both('043', '220', 'REC_WC', [OPEN(WC)], [V('ClaimsPay Type', { value: /^Contact\(s\)$/i }), V('ClaimsPay Method', { value: STORED }),
+    rc('noteScheduledMethod', 'Second scheduled check ClaimsPay Method', 1), rc('noteScheduledMethod', 'Last scheduled check ClaimsPay Method', 'last'), SHOW,
+    V('Second scheduled check ClaimsPay Method', { value: STORED }), V('Last scheduled check ClaimsPay Method', { value: STORED })],
+    NOTE_WC + 'ClaimsPay Type must default to Contact(s) and ClaimsPay Method to the stored (Direct Deposit) method; then the 2nd and last scheduled checks of the set must carry the stored method too. ' + RO);
   both(null, '221', 'REC_WC', [OPEN(WC), { select: CC }], [V('ClaimsPay Method', { value: /^Customer Choice$/i })],
     NOTE_WC + 'ClaimsPay Method changed by hand to Customer Choice must stay Customer Choice (the stored token is bypassed for this check). Cancelled — nothing saved.');
   // CPD.007 — not WC: the stored-token default does not apply → the standard (non-recurrence) default, Customer Choice.

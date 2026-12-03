@@ -1248,11 +1248,24 @@ async function runScenario(page, { template, scenario, requirements, recipientEm
               if (score > bestScore) { bestScore = score; best = span; }
             }
             if (best && bestScore >= 0.6) { // 0.5 matched "Our Claimant:" to "Our Insured:"
+              v.ocrBest = best;
               v.actual = `${best} (read by OCR)`;
               v.reason = `The page prints "${best}" (read by OCR; drawn as graphics, so not in the PDF's text layer) — the wording differs from the mapping doc's "${v.expected}".`;
             } else {
               v.reason = 'Most of this wording is printed (read by OCR) but not all of it can be read word-for-word — part of it is drawn as graphics or has something printed over it. Check this passage visually.';
             }
+          }
+        }
+        // One OCR line "closest" to two or more different labels is a generic-word match, not a reworded label
+        // (DIG190/DIG196 12/02: "Employer's Name and Address" and "Employee's Name and Address" both matched
+        // "DOCTOR'S NAME AND ADDRESS" on shared words "name and address"). Can't judge either label from it.
+        const byBest = new Map();
+        for (const v of candidates) if (v.ocrBest) byBest.set(v.ocrBest, [...(byBest.get(v.ocrBest) || []), v]);
+        for (const [best, vs] of byBest) {
+          if (new Set(vs.map((v) => v.expected)).size < 2) continue;
+          for (const v of vs) {
+            v.result = 'BLOCKED';
+            v.reason = `OCR's closest line "${best}" is also the closest match for ${vs.length - 1} other label(s), so it only shares common words — this label couldn't be confirmed or ruled out. Check it visually.`;
           }
         }
       }
