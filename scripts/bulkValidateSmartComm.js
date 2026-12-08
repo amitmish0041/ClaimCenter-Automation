@@ -30,7 +30,7 @@
  *       always also emailed (EMAIL_* env vars, same as reportService.js).
  */
 'use strict';
-// A long run's progress is also mirrored to V:/…/run-history/in-progress/<user>_<start>.json after every template (2026-11-25:
+// A long run's progress is also mirrored to S:/…/Amit/SmartComm/run-history/in-progress/<user>_<start>.json after every template (2026-11-25:
 // Ranjith's 253-template run was only visible on his own PC until it ended), so anyone can see how far it got and mail
 // a report of what has finished so far: node scripts/emailBulkProgress.js [file]. Removed when the run ends normally.
 let progressFile = null;
