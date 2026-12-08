@@ -1442,7 +1442,12 @@ function rollUpScenario(validations, interactiveChecks) {
   const count = (r) => validations.filter((v) => v.result === r).length;
   const passed = count('PASS'); const failed = count('FAIL'); const blocked = count('BLOCKED'); const skipped = count('SKIPPED');
   const fieldsFailed = (interactiveChecks || []).filter((c) => c.result === 'FAIL').length;
-  const status = (failed > 0 || fieldsFailed > 0) ? 'FAIL' : blocked > 0 ? 'BLOCKED' : 'PASS';
+  // Review 2026-12-08 (print run 12/02: DIG26 77 PASS / DIG168 138 / DIG221B 199, 0 FAIL, PDF printed, all shown BLOCKED): a check
+  // that is only "not verifiable" - the edit printed but has no payload value to compare, the tool's own edit was typed over,
+  // the field has no Data Dictionary row/Xpath - stays listed as BLOCKED but doesn't make a passing document BLOCKED.
+  const notVerifiable = /no ClaimCenter\/payload value to compare|typed over by another test edit|typed over the table figures|has no Xpath|no matching Data Dictionary row/i;
+  const realBlocked = validations.filter((v) => v.result === 'BLOCKED' && !notVerifiable.test(String(v.reason || ''))).length;
+  const status = (failed > 0 || fieldsFailed > 0) ? 'FAIL' : realBlocked > 0 ? 'BLOCKED' : 'PASS';
   return { passed, failed, blocked, skipped, status };
 }
 

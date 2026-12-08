@@ -1,6 +1,7 @@
 // Offline checks of how a scenario's checks roll up to PASS / FAIL / BLOCKED, and of the BLOCKED rows that stand in
 // for checks that couldn't run. Run with: npm run test:offline
 'use strict';
+// (2026-12-08) "not verifiable" BLOCKED rows don't block an otherwise passing scenario - see the test at the end.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -57,4 +58,12 @@ test('a missing payload or filing metadata is BLOCKED, so the scenario can\'t re
   assert.equal(m.id, 'META1');
   assert.equal(m.result, 'BLOCKED');
   assert.equal(m.reason, 'no "x.json" found');
+});
+
+test('a passing document stays PASS when its only BLOCKED rows are "not verifiable" (print run 12/02: DIG26/DIG168/DIG221B)', () => {
+  const nv = { ...row('BLOCKED', 'EDIT10'), reason: 'Label is in the mapping doc and the edit is in the PDF, but this field has no ClaimCenter/payload value to compare its pre-edit value "[$0]" with.' };
+  assert.equal(v.rollUpScenario([row('PASS'), nv]).status, 'PASS');
+  assert.equal(v.rollUpScenario([row('PASS'), nv]).blocked, 1);
+  assert.equal(v.rollUpScenario([row('PASS'), nv, v.metadataUnavailableCheck('x')]).status, 'BLOCKED');
+  assert.equal(v.rollUpScenario([row('FAIL'), nv]).status, 'FAIL');
 });
