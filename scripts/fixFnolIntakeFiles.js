@@ -16,8 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const PREV = 'V:\\Amit Int\\FNOLIntake-Test\\20261117';
-const OUT = 'V:\\Amit Int\\FNOLIntake-Test\\20261118';
+const PREV = 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261117';
+const OUT = 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261118';
 const TAG = '1118';
 const TODAY = new Date(2026, 10, 18);
 const DONE = ['WEBAGENT_PROPERTY_45621', 'WEBAGENT_PROPERTY_849', 'AllianceInvoice_012424031430-00395349259', 'AutoClaim_22533732', 'WorkClaim_22525765'];

@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
-process.env.SMARTCOMM_OKTA_SESSION_FILE = process.env.SMARTCOMM_OKTA_SESSION_FILE || 'V:\\Amit Int\\SmartComm\\smartcomm-okta-session.json';
+process.env.SMARTCOMM_OKTA_SESSION_FILE = process.env.SMARTCOMM_OKTA_SESSION_FILE || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\smartcomm-okta-session.json';
 process.env.SMARTCOMM_OKTA_SESSION_READONLY = '1';
 const { chromium } = require('playwright');
 const s3 = require('../helpers/s3Download/s3AdminService');

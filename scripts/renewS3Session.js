@@ -17,7 +17,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 // The owner's shared file on the team drive (UNC, so it works without the V: mapping). Set before the store loads.
 process.env.SMARTCOMM_OKTA_SESSION_FILE = process.env.SMARTCOMM_OKTA_SESSION_FILE
-  || '\\\\dmi-win-fs1\\Public\\Amit Int\\SmartComm\\smartcomm-okta-session.json';
+  || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\smartcomm-okta-session.json';
 const { renewSharedSession } = require('../helpers/s3Download/renewSession');
 
 renewSharedSession({ log: console.log, headed: process.argv.includes('--headed') })

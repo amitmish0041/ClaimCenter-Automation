@@ -7,10 +7,10 @@ Everything lives on the team share — nothing is on anyone's own drive:
 
 | What | Where |
 |---|---|
-| Test-design workbooks (one per Jira story) | `V:\Amit Int\OneInc\One Inc\` |
-| Reports, screenshots, logs, evidence | `V:\Amit Int\OneInc\AutomationResults\` |
-| Shared pool of test claims | `V:\Amit Int\OneInc\AutomationResults\TestData\claim-pool-test.json` |
-| Policies used to create new claims | `V:\Amit Int\SmartComm\data\Test Data\ClaimsCreatedLast3YrsInTest_*.xlsx` |
+| Test-design workbooks (one per Jira story) | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\One Inc\` |
+| Reports, screenshots, logs, evidence | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\AutomationResults\` |
+| Shared pool of test claims | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\AutomationResults\TestData\claim-pool-test.json` |
+| Policies used to create new claims | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\data\Test Data\ClaimsCreatedLast3YrsInTest_*.xlsx` |
 
 ---
 
@@ -20,7 +20,7 @@ Everything lives on the team share — nothing is on anyone's own drive:
 2. **Settings** tab: enter your name, email, ClaimCenter username/password and the admin username/password
    (the admin login is used automatically for claims your own user may not open). Add your Jira email + API token
    so the tab can show each story's Jira readiness.
-3. Make sure **V:** is mapped on your PC (`V:\Amit Int\OneInc` must open in Explorer).
+3. Make sure the **S:** ShareFile drive is available on your PC (`S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc` must open in Explorer).
 4. Enter your email in the Report Email field (SmartCOMM or Jira tab) — the Runner uses it to know who is running.
 
 > **Watching the run:** the browser always runs *visible*. It opens on the computer that runs the Runner — on the
@@ -78,7 +78,7 @@ claim it was based on, usable or not and why). To add a claim you created by han
 | **Scenario table → Last status** | each scenario turns RUNNING → PASS / FAIL / BLOCKED as it finishes; **details** shows expected vs actual, steps, the claim used and screenshots |
 | **Status / Console panels** (bottom of the tab) | progress bar and the raw log |
 | **Run history** (bottom card) | every run: start time, duration, counts, links to HTML / JSON / CSV report and log |
-| **V:\Amit Int\OneInc\AutomationResults** | `Reports\` (latest.html = newest run), `Logs\`, `Screenshots\<run>\<scenario>\`, `Evidence\…` (what each screen showed), `TestData\` (claims used), `RunHistory\history.csv` |
+| **S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\AutomationResults** | `Reports\` (latest.html = newest run), `Logs\`, `Screenshots\<run>\<scenario>\`, `Evidence\…` (what each screen showed), `TestData\` (claims used), `RunHistory\history.csv` |
 
 The report is rewritten after every scenario, so you can open it mid-run.
 
@@ -138,4 +138,4 @@ The browser is visible by default; add `--headless` to hide it.
 | "no permission to view claim" | the admin login (Settings) is missing — add it |
 | Many "claim … not usable" | the pool is empty/used up — run with **Create fresh test claims first** |
 | "ClaimCenter server error" | TEST environment problem — re-run later |
-| V: paths not found | map the V: drive |
+| S: paths not found | connect the S: ShareFile drive |

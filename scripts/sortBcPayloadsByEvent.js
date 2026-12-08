@@ -2,7 +2,7 @@
  * scripts/sortBcPayloadsByEvent.js
  * Pulls every BillingCenter SmartCOMM request payload from S3 (TEST: bc/outbound-files/smartcomm/input/<guid>, no
  * extension; same guid as the PDF in the processing folder) and files it by its <eventName>:
- *   V:\Amit Int\SmartComm\BillingCenter-Payloads\<eventName>\<guid>.xml   + index.csv (guid, event, account, channel, date)
+ *   S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\BillingCenter-Payloads\<eventName>\<guid>.xml   + index.csv (guid, event, account, channel, date)
  * S3 is read only. Downloads land in _incoming first and are MOVED into the event folder; a payload already filed is
  * not downloaded again, so re-runs only pick up new ones.
  *
@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const OUT_ROOT = process.env.BC_PAYLOAD_OUT || 'V:\\Amit Int\\SmartComm\\BillingCenter-Payloads';
+const OUT_ROOT = process.env.BC_PAYLOAD_OUT || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\BillingCenter-Payloads';
 const INCOMING = path.join(OUT_ROOT, '_incoming');
 const PREFIX = 'bc/outbound-files/smartcomm/input';
 const HEX = '0123456789abcdef';

@@ -116,7 +116,7 @@ The S3 Integration Files admin tool is a real Okta corporate login that **not ev
 want anyone's runs depending on the owner's machine being on. So the Okta sign-in is **shared across the team via a
 file on a network drive**, not established per-machine:
 
-- Every installed copy reads its S3 session from `V:\Amit Int\SmartComm\smartcomm-okta-session.json` (set in
+- Every installed copy reads its S3 session from `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\smartcomm-okta-session.json` (set in
   `main.js`; override with a real `SMARTCOMM_OKTA_SESSION_FILE` env var if a machine maps that share to a different
   letter). Azure/Microsoft sign-in for SmartCOMM Interactive stays per-person in `userData` — only S3 is shared.
 - Automated runs are **read-only** (`SMARTCOMM_OKTA_SESSION_READONLY=1`): they load the shared cookies and, if they

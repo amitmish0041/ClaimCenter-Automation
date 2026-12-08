@@ -66,23 +66,23 @@ function configureEnvAndStartServer() {
     // one step; nobody else is blocked meanwhile beyond a clear "ask the owner to refresh" message. The path
     // is overridable with a real SMARTCOMM_OKTA_SESSION_FILE env var if a machine maps the share elsewhere.
     process.env.SMARTCOMM_OKTA_SESSION_FILE = process.env.SMARTCOMM_OKTA_SESSION_FILE
-      || path.join('V:', 'Amit Int', 'SmartComm', 'smartcomm-okta-session.json');
+      || path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'SmartComm', 'smartcomm-okta-session.json');
     process.env.SMARTCOMM_OKTA_SESSION_READONLY = '1';
     process.env.SMARTCOMM_OKTA_SESSION_OWNER = 'Amit Mishra (amitmishra@donegalgroup.com)';
     // Team-wide usage log for the Stats tab - one shared file on the team drive that every installed copy
     // appends its runs to (see runner/server.js recordUsage/readUsage). Same V: dependency as the shared session.
-    process.env.RUNNER_USAGE_LOG = path.join('V:', 'Amit Int', 'SmartComm', 'usage.jsonl');
+    process.env.RUNNER_USAGE_LOG = path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'SmartComm', 'usage.jsonl');
     // Shared admin config (access grants, environment URLs, admin emails, SMTP, S3) that the Admin tab edits
     // in-app and every copy reads - one file on the team drive, no token (see runner/server.js). Optional:
     // if it's absent/unreachable the app falls back to the GitHub entitlements + the built-in defaults.
-    process.env.RUNNER_ADMIN_CONFIG = path.join('V:', 'Amit Int', 'SmartComm', 'admin-config.json');
+    process.env.RUNNER_ADMIN_CONFIG = path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'SmartComm', 'admin-config.json');
     // SmartCOMM data (templates + the Requirement workbooks + Claims_Documents_Index) can live on the TEAM
     // DRIVE so updates are instant: edit a file on V: and the next run picks it up - no rebuild, no release.
     // Prefer the V: copy when it's present and looks complete (sentinel: its Requirement subfolder); otherwise
     // fall back to the BUNDLED copy so the app still works with no V: mapped, offline, or before the V: folder
     // is populated. server.js's Settings "SmartCOMM data folder" field still overrides either at runtime.
     const bundledSmartCommData = path.join(process.resourcesPath, 'smartcomm-data');
-    const sharedSmartCommData = path.join('V:', 'Amit Int', 'SmartComm', 'data');
+    const sharedSmartCommData = path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'SmartComm', 'data');
     if (fs.existsSync(path.join(sharedSmartCommData, 'Requirement'))) {
       process.env.SMARTCOMM_DATA_DIR = sharedSmartCommData;
     } else if (fs.existsSync(bundledSmartCommData)) {

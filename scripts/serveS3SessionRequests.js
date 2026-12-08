@@ -10,8 +10,8 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 process.env.SMARTCOMM_OKTA_SESSION_FILE = process.env.SMARTCOMM_OKTA_SESSION_FILE
-  || '\\\\dmi-win-fs1\\Public\\Amit Int\\SmartComm\\smartcomm-okta-session.json';
-const REQUEST_FILE = path.join(process.env.SMARTCOMM_SHARED_RUNS_DIR || '\\\\dmi-win-fs1\\Public\\Amit Int\\SmartComm\\run-history',
+  || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\smartcomm-okta-session.json';
+const REQUEST_FILE = path.join(process.env.SMARTCOMM_SHARED_RUNS_DIR || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\run-history',
   's3-session-request.json');
 
 if (!fs.existsSync(REQUEST_FILE)) process.exit(0);

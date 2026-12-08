@@ -159,10 +159,10 @@ function saveRun(templates, meta = {}, { root = DEFAULT_ROOT } = {}) {
 // ── Team run history on the shared drive (per user direction 2026-10-26) ─────────────────────────────
 // Every run — the owner's and every teammate's Runner — also lands in ONE shared folder, so the team's results can be
 // reviewed together for false flags and tool problems. One file per run:
-//   <SMARTCOMM_SHARED_RUNS_DIR | V:/Amit Int/SmartComm/run-history>/<YYYY-MM>/<YYYY-MM-DD_HHMMSS>_<user>_<DIGs>.json
+//   <SMARTCOMM_SHARED_RUNS_DIR | S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history>/<YYYY-MM>/<YYYY-MM-DD_HHMMSS>_<user>_<DIGs>.json
 // with who / which PC / which code ran it. Best effort: a missing or slow V: never fails a run's own results.
 // SMARTCOMM_SHARE_RUNS=0 turns it off (the offline tests do).
-const DEFAULT_SHARED_RUNS_DIR = 'V:/Amit Int/SmartComm/run-history';
+const DEFAULT_SHARED_RUNS_DIR = 'S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history';
 function shareRun(templates, meta = {}) {
   if (/^(0|false|no|off)$/i.test(process.env.SMARTCOMM_SHARE_RUNS || '')) return null;
   try {

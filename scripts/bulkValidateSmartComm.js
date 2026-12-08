@@ -36,7 +36,7 @@
 let progressFile = null;
 function shareProgress(results, done, total) {
   try {
-    const base = process.env.SMARTCOMM_SHARED_RUNS_DIR || 'V:/Amit Int/SmartComm/run-history';
+    const base = process.env.SMARTCOMM_SHARED_RUNS_DIR || 'S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history';
     if (/^(0|false|no|off)$/i.test(process.env.SMARTCOMM_SHARE_RUNS || '') || !require('fs').existsSync(require('path').parse(require('path').resolve(base)).root)) return;
     if (!results) { if (progressFile) require('fs').rmSync(progressFile, { force: true }); return; }
     if (!progressFile) {

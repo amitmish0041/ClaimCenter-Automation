@@ -2,7 +2,7 @@
  * scripts/sortBcSmartCommPdfs.js
  * Pulls every BillingCenter SmartCOMM PDF from S3 (Inbound Pending > smartcomm > output > output > archive >
  * processing), reads its text, works out which BC template it is, and copies it into one folder per template:
- *   V:\Amit Int\SmartComm\BillingCenter-Templates\<NN - Template>\<guid>.pdf
+ *   S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\BillingCenter-Templates\<NN - Template>\<guid>.pdf
  * Anything that matches no template goes to "_Unclassified" (with its subject line in index.csv) so rules can be added.
  *
  *   node scripts/sortBcSmartCommPdfs.js            download (cached) + classify + copy
@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const pdfParse = require('pdf-parse');
 
-const OUT_ROOT = process.env.BC_SORT_OUT || 'V:\\Amit Int\\SmartComm\\BillingCenter-Templates';
+const OUT_ROOT = process.env.BC_SORT_OUT || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\BillingCenter-Templates';
 const CACHE = path.join(OUT_ROOT, '_cache');
 const PREFIXES = [
   'bc/inbound-files/pending/smartcomm/output/output/archive/processing',

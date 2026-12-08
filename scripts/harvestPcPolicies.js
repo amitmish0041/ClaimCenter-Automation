@@ -1,6 +1,6 @@
 /**
  * scripts/harvestPcPolicies.js — read-only PolicyCenter (TEST) harvest of IN-FORCE policies into one shared pool every
- * automation tool can read:  V:\Amit Int\TestData\PolicyPool\pc-policies.json (+ .csv)
+ * automation tool can read:  S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\TestData\PolicyPool\pc-policies.json (+ .csv)
  *
  * PC Advanced policy search needs a producer code (or a name/ID), so:
  *   1. producers = the producer of record on each TEST policy listed in .env POLICY_* (plus PC_EXTRA_PRODUCERS=a,b)
@@ -18,7 +18,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true
 const { chromium } = require('playwright');
 const PC = require('../helpers/regression/policyCenter');
 
-const POOL_DIR = process.env.POLICY_POOL_DIR || 'V:\\Amit Int\\TestData\\PolicyPool';
+const POOL_DIR = process.env.POLICY_POOL_DIR || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\TestData\\PolicyPool';
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('=');
 const PRODUCTS = arg('products') ? arg('products').split(',') : ['Personal Auto', 'Commercial Auto', 'Commercial Auto (v7)', 'Homeowners',
   "Workers' Compensation", "Workers' Compensation (v7)", 'Commercial Package', 'General Liability', 'General Liability (v7)',

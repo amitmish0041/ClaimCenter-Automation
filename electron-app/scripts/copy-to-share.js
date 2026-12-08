@@ -19,10 +19,10 @@ const { spawnSync } = require('child_process');
 
 const DIST = path.join(__dirname, '..', 'dist');
 
-// Default to the mapped drive, then the UNC path it maps to; override with RUNNER_SHARE_DIR if it ever moves.
+// Default to the team ShareFile drive (S:); override with RUNNER_SHARE_DIR if it ever moves.
 const SHARE_CANDIDATES = process.env.RUNNER_SHARE_DIR
   ? [process.env.RUNNER_SHARE_DIR]
-  : ['V:\\Amit Int\\Playwright', '\\\\dmi-win-fs1\\Public\\Amit Int\\Playwright'];
+  : ['S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\Playwright'];
 
 function fail(msg) { console.error('copy-to-share: ' + msg); process.exit(1); }
 function warnSkip(msg) {
@@ -37,7 +37,7 @@ if (!hasInstaller) fail('dist/ has no ClaimCenter-Runner-Setup-*.exe - not a com
 
 // 2) Pick the first share whose drive/root is actually reachable (we create the leaf folder ourselves).
 function rootOf(p) {
-  if (/^[A-Za-z]:\\/.test(p)) return p.slice(0, 3);                     // "V:\Amit Int\..." -> "V:\"
+  if (/^[A-Za-z]:\\/.test(p)) return p.slice(0, 3);                     // "S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\..." -> "S:\"
   const m = p.match(/^(\\\\[^\\]+\\[^\\]+)\\/);                          // "\\server\share\..." -> "\\server\share"
   return m ? m[1] : p;
 }

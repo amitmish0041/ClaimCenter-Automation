@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * scripts/reviewRunHistory.js
- * Summarises the team's shared SmartCOMM run history (resultsStore.shareRun → V:/Amit Int/SmartComm/run-history) so
+ * Summarises the team's shared SmartCOMM run history (resultsStore.shareRun → S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history) so
  * the tool itself can be reviewed regularly: which checks fail or block most, on how many templates and runs, by whom,
  * on which code version — recurring patterns across many templates are the first place to look for false flags.
  *
@@ -16,7 +16,7 @@ const path = require('path');
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
 const days = Number(arg('days', 7));
-const dir = arg('dir', process.env.SMARTCOMM_SHARED_RUNS_DIR || 'V:/Amit Int/SmartComm/run-history');
+const dir = arg('dir', process.env.SMARTCOMM_SHARED_RUNS_DIR || 'S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history');
 const since = Date.now() - days * 864e5;
 
 // A reason with its specifics masked, so the same problem on different templates groups together.

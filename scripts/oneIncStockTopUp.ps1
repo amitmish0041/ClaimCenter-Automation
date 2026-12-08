@@ -3,12 +3,12 @@
 #
 # Runs `runOneInc.js --data-only` over every automated scenario: per claim type it creates what one full run needs minus
 # the Unused claims already in stock (helpers/oneInc/testClaims.js plan — shared claims for negatives / simple positives,
-# 3 parallel builders). Claims land in V:\Amit Int\OneInc\AutomationResults\TestData\claim-pool-test.json as "Unused";
+# 3 parallel builders). Claims land in S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\AutomationResults\TestData\claim-pool-test.json as "Unused";
 # runs (this machine or the team's Runners) take those first and only file new claims when the stock is short.
 # Scheduled task "OneInc Test-Data Stock" (Mon-Fri 01:00, interactive — the builders use a visible browser).
 $ErrorActionPreference = 'Continue'
 $repo = Split-Path -Parent $PSScriptRoot
-$logDir = 'V:\Amit Int\OneInc\AutomationResults\Logs'
+$logDir = 'S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc\AutomationResults\Logs'
 if (-not (Test-Path $logDir)) { $logDir = Join-Path $repo 'results\oneInc' }
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $logDir ("StockTopUp_{0}.log" -f (Get-Date -Format 'yyyyMMdd_HHmm'))

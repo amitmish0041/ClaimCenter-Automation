@@ -9,7 +9,7 @@
  * SQL-extracted TEST claim list (helpers/smartComm/testDataService.js), filtered per profile. A claim that worked is
  * remembered and tried first next time. The pool and the remembered claims live on the TEAM SHARE
  * (<ONEINC_DIR>\AutomationResults\TestData) so every teammate uses the same claims; the claim list is read from
- * V:\Amit Int\SmartComm\data unless SMARTCOMM_DATA_DIR says otherwise. Pin a claim per profile with
+ * S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\data unless SMARTCOMM_DATA_DIR says otherwise. Pin a claim per profile with
  * ONEINC_CLAIM_<PROFILE> (e.g. ONEINC_CLAIM_WC_PA=WC-PA-01-26-0748037).
  */
 'use strict';
@@ -69,7 +69,7 @@ function allRecords() {
   if (records) return records;
   // The TEST claim list lives on the team share; SmartCOMM's own default is a personal folder, so point it at V: for
   // OneInc runs unless the environment already says where it is.
-  if (!process.env.SMARTCOMM_DATA_DIR) process.env.SMARTCOMM_DATA_DIR = path.join('V:', 'Amit Int', 'SmartComm', 'data');
+  if (!process.env.SMARTCOMM_DATA_DIR) process.env.SMARTCOMM_DATA_DIR = path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'SmartComm', 'data');
   try { records = require('../smartComm/testDataService').getAllRecords(); } catch (_) { records = []; }
   // The shared TEST claim list vanished from V: (folder emptied 2026-11-23 23:36, no backup) and every new-claim case was
   // BLOCKED with "no unused policy left". Fall back to the claims this suite filed itself (claim pool: claim, policy,

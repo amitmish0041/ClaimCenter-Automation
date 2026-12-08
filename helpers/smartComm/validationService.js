@@ -37,7 +37,7 @@ const editorErrorClaims = new Map(); // claim -> editor-level ERROR count in thi
 const canCreateClaims = new Set();
 // Claims whose SmartCOMM editor failed are remembered on the team share for 7 days (2026-12-01: single-template runs
 // by Ranjith/Saravanan kept starting on PA-PA-01-26-0748059 because the in-run memory above starts empty each run).
-const BAD_CLAIMS_FILE = path.join(process.env.SMARTCOMM_RUN_HISTORY_DIR || 'V:\Amit Int\SmartComm\run-history', 'bad-claims.json');
+const BAD_CLAIMS_FILE = path.join(process.env.SMARTCOMM_RUN_HISTORY_DIR || 'S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\run-history', 'bad-claims.json');
 function readBadClaims() { try { return JSON.parse(fs.readFileSync(BAD_CLAIMS_FILE, 'utf8')); } catch { return {}; } }
 for (const [c, when] of Object.entries(readBadClaims())) if (Date.now() - Date.parse(when) < 7 * 864e5) cannotCreateClaims.add(c);
 function rememberBadClaim(claim) {

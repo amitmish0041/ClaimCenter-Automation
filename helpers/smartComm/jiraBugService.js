@@ -44,7 +44,7 @@ function savedRunnerLogin() {
 // drive like the S3 session (per user direction 2026-10-23 — never a person's own token). JSON
 // { "email": "...", "apiToken": "...", "site": "donegalgroup.atlassian.net" }; override the path with
 // JIRA_SHARED_LOGIN_FILE. Read only, never logged.
-const DEFAULT_SHARED_LOGIN_FILE = 'V:\\Amit Int\\SmartComm\\jira-service-account.json';
+const DEFAULT_SHARED_LOGIN_FILE = 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\SmartComm\\jira-service-account.json';
 function sharedServiceLogin() {
   try {
     const s = JSON.parse(require('fs').readFileSync(process.env.JIRA_SHARED_LOGIN_FILE || DEFAULT_SHARED_LOGIN_FILE, 'utf8'));

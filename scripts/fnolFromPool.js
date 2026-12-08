@@ -1,6 +1,6 @@
 /**
  * scripts/fnolFromPool.js — third pass on the FNOL intake files: TEST policies come from the shared PolicyCenter pool
- * (V:\Amit Int\TestData\PolicyPool\pc-policies.json, scripts/harvestPcPolicies.js), one file per policy.
+ * (S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\TestData\PolicyPool\pc-policies.json, scripts/harvestPcPolicies.js), one file per policy.
  *
  * Learned from the first two passes (Administration > Utilities > Inbound Files):
  *   - the file name must end in a number that fits an int  -> the ORIGINAL file name is kept
@@ -16,9 +16,9 @@ const fs = require('fs');
 const path = require('path');
 
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('=');
-const SRC = 'V:\\Amit Int\\FNOLIntake-Test\\20261117';           // originals + first-pass log (kind, state, insured)
-const POOL = process.env.POLICY_POOL_FILE || 'V:\\Amit Int\\TestData\\PolicyPool\\pc-policies.json';
-const OUT = arg('out') || 'V:\\Amit Int\\FNOLIntake-Test\\20261118-pool';
+const SRC = 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261117';           // originals + first-pass log (kind, state, insured)
+const POOL = process.env.POLICY_POOL_FILE || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\TestData\\PolicyPool\\pc-policies.json';
+const OUT = arg('out') || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261118-pool';
 const GAP = Number(process.env.FNOL_DATE_GAP) || 5;
 const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 const RES = path.join(__dirname, '..', 'results', 'fnol-intake');
@@ -62,7 +62,7 @@ for (const n of fs.readdirSync(RES).filter((x) => /^(fnol-check-.*|pool-pass-.*)
   } catch (_) { /* skip */ }
 }
 for (const dir of ['20261117', '20261118']) {
-  try { for (const l of JSON.parse(fs.readFileSync(`V:\\Amit Int\\FNOLIntake-Test\\${dir}\\changes.json`, 'utf8'))) addClaim(l.policy || (l.changes.find((c) => c.field === 'PolicyNumber') || {}).to, l.lossDate || isoOf((l.changes.find((c) => /^loss date/.test(c.note || '')) || {}).to)); } catch (_) { /* skip */ }
+  try { for (const l of JSON.parse(fs.readFileSync(`S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\${dir}\\changes.json`, 'utf8'))) addClaim(l.policy || (l.changes.find((c) => c.field === 'PolicyNumber') || {}).to, l.lossDate || isoOf((l.changes.find((c) => /^loss date/.test(c.note || '')) || {}).to)); } catch (_) { /* skip */ }
 }
 
 const pool = Object.values(JSON.parse(fs.readFileSync(POOL, 'utf8')).policies)

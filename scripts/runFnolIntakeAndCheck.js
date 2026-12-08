@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
 const B = require('../helpers/claimCenterBase');
 const S = require('../helpers/regression/regressionSteps');
 
-const DIR = (process.argv.find((a) => a.startsWith('--dir=')) || '').slice(6) || 'V:\\Amit Int\\FNOLIntake-Test\\20261118';
+const DIR = (process.argv.find((a) => a.startsWith('--dir=')) || '').slice(6) || 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261118';
 const noBatch = process.argv.includes('--no-batch');
 const skip = ((process.argv.find((a) => a.startsWith('--skip=')) || '').slice(7)).split(',').filter(Boolean);
 const OUT = path.join(__dirname, '..', 'results', 'fnol-intake');

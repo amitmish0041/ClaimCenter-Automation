@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = '\\\\dmi-win-cc9xq1\\ClaimCenterData\\FNOLIntake';
-const OUT = 'V:\\Amit Int\\FNOLIntake-Test\\20261117';
+const OUT = 'S:\\Shared Folders\\Policy Center Initiative\\Quality Assurance\\Amit\\FNOLIntake-Test\\20261117';
 const PER_SOURCE = Number(process.argv[2]) || 6;
 const TODAY = new Date(2026, 10, 17);
 

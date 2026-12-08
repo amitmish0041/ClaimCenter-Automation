@@ -1,7 +1,7 @@
 /**
  * scripts/emailBulkProgress.js
  * Emails ONE consolidated report of what a still-running (or stopped) bulk SmartCOMM run has finished so far.
- * Input: a progress file from V:/Amit Int/SmartComm/run-history/in-progress (newest when omitted), or a Runner's
+ * Input: a progress file from S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history/in-progress (newest when omitted), or a Runner's
  * own results/smartComm/bulk/ui_bulk_*.json (a plain array of template results).
  *
  *   node scripts/emailBulkProgress.js [file] [--to=a@x.com,b@y.com]
@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const to = ((args.find((a) => a.startsWith('--to=')) || '').slice(5)) || process.env.EMAIL_TO || 'amitmishra@donegalgroup.com';
 let file = args.find((a) => !a.startsWith('--'));
 if (!file) {
-  const dir = path.join(process.env.SMARTCOMM_SHARED_RUNS_DIR || 'V:/Amit Int/SmartComm/run-history', 'in-progress');
+  const dir = path.join(process.env.SMARTCOMM_SHARED_RUNS_DIR || 'S:/Shared Folders/Policy Center Initiative/Quality Assurance/Amit/SmartComm/run-history', 'in-progress');
   const f = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => path.join(dir, n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs) : [];
   if (!f.length) { console.error(`No progress file in ${dir}`); process.exit(1); }
   file = f[0];

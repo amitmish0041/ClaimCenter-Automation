@@ -1,9 +1,9 @@
-# Copies the BA-maintained SmartCOMM sources from S: to the team's V: copy, so teammates without S: always read
+# Copies the BA-maintained SmartCOMM sources from S: to the team's copy under Quality AssuranceAmit (was V: until 2026-12-08), so the Runner always reads
 # the latest. Runs daily from Task Scheduler ("SmartCOMM S to V sync") on the owner's PC; safe to run by hand.
-# Only copies newer/changed files — never deletes anything on V:. Log: V:\Amit Int\SmartComm\data\sync-from-S.log
+# Only copies newer/changed files — never deletes anything in the copy. Log: S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\data\sync-from-S.log
 $ErrorActionPreference = 'Continue'
 $sRoot = 'S:\Shared Folders\Policy Center Initiative\PolicyCenter\Integration\Future State - Donegal'
-$vData = 'V:\Amit Int\SmartComm\data'
+$vData = 'S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\data'
 $log = Join-Path $vData 'sync-from-S.log'
 
 function Log($msg) { Add-Content -Path $log -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg) }
@@ -19,7 +19,7 @@ $dict = $LASTEXITCODE
 $out = robocopy "$sRoot\HPExstream Document Mapping\ClaimCenter" "$vData\Templates\ClaimCenter" /E /XF '~$*' /R:2 /W:5 /NP /NJH /NJS /NDL
 $docs = $LASTEXITCODE
 $new = @($out | Where-Object { $_ -match 'New File' } | ForEach-Object { ($_ -split "`t")[-1].Trim() })
-if ($new.Count) { Log ("re-copied {0} mapping doc(s) missing on V: {1}" -f $new.Count, ($new -join '; ')) }
+if ($new.Count) { Log ("re-copied {0} mapping doc(s) missing in the copy {1}" -f $new.Count, ($new -join '; ')) }
 
 # robocopy: 0-7 = success (1 = files copied), 8+ = failure
 Log ("dictionary exit {0}, mapping docs exit {1}" -f $dict, $docs)

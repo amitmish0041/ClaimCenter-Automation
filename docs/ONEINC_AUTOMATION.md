@@ -11,9 +11,9 @@ reads the screen, and **always cancels**. It never creates claims, contacts, res
 
 | What | Where |
 |---|---|
-| Test-design workbooks | `V:\Amit Int\OneInc` — the team share (`ONEINC_DIR`). If only `One Inc.zip` is there it is unpacked once, next to itself. |
+| Test-design workbooks | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc` — the team share (`ONEINC_DIR`). If only `One Inc.zip` is there it is unpacked once, next to itself. |
 | Shared claim pool / remembered claims | `<ONEINC_DIR>\AutomationResults\TestData\claim-pool-<tier>.json`, `claims-<tier>.json` |
-| Policy/claim list used to create claims | `V:\Amit Int\SmartComm\data\Test Data\ClaimsCreatedLast3YrsInTest_*.xlsx` (`SMARTCOMM_DATA_DIR`) |
+| Policy/claim list used to create claims | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\SmartComm\data\Test Data\ClaimsCreatedLast3YrsInTest_*.xlsx` (`SMARTCOMM_DATA_DIR`) |
 | Results | `<ONEINC_DIR>\AutomationResults` (`ONEINC_RESULTS_DIR`) |
 | Code | `helpers/oneInc/*`, `scripts/runOneInc.js`, `tests/offline/oneInc.offline.js` |
 | Runner tab | `Commercial Line Performance test/runner` → **OneInc Payments** (server suite `oneInc`) |
@@ -154,7 +154,7 @@ npm run test:offline                                       # unit checks (no bro
 |---|---|---|
 | `CC_TIER` | `test` | Cloud tier (`test` / `dev`); `CC_ENV` is forced to `cloud` |
 | `CC_USER` / `CC_PASS` | `.env` / Runner Settings | ClaimCenter login (never written to results) |
-| `ONEINC_DIR` | `V:\Amit Int\OneInc` | Workbook + results folder (team share) |
+| `ONEINC_DIR` | `S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\OneInc` | Workbook + results folder (team share) |
 | `ONEINC_HEADLESS` | off | `1` hides the browser (default: visible, so runs can be watched); same as `--headless` |
 | `ONEINC_RESULTS_DIR` | `<ONEINC_DIR>\AutomationResults` | Output folder |
 | `JIRA_EMAIL` / `JIRA_API_TOKEN` / `JIRA_SITE` | this repo's `.env`, else the Runner repo's `.env` | Story readiness + bug matching (read-only) |

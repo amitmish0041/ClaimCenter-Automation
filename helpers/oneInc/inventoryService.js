@@ -20,7 +20,7 @@ const XLSX = require('xlsx');
 
 // The team share — every teammate's run reads the same workbooks and writes to the same AutomationResults
 // (per user direction 2026-10-20: no personal/local drive paths; everything on V:). Override with ONEINC_DIR.
-const DEFAULT_DIR = path.join('V:', 'Amit Int', 'OneInc');
+const DEFAULT_DIR = path.join('S:', 'Shared Folders', 'Policy Center Initiative', 'Quality Assurance', 'Amit', 'OneInc');
 const ONEINC_DIR = process.env.ONEINC_DIR || DEFAULT_DIR;
 const RESULTS_DIRNAME = 'AutomationResults';
 

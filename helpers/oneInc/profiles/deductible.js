@@ -1,7 +1,7 @@
 /**
  * helpers/oneInc/profiles/deductible.js — WC claims on Delaware policies that carry a deductible endorsement
  * (WC 07 04 01, Marietta program), for GCCM-1013 VBR.039 (TC-040 / TC-041). Policies found 2026-11-18 by scanning the
- * PolicyCenter harvest (V:\Amit Int\TestData\PolicyPool\deductible-endorsements.json) — Forms screen of every WC /
+ * PolicyCenter harvest (S:\Shared Folders\Policy Center Initiative\Quality Assurance\Amit\TestData\PolicyPool\deductible-endorsements.json) — Forms screen of every WC /
  * Commercial Package / Commercial Auto policy. They have no cloud claim yet, so they come from extra-policies-<tier>.json.
  */
 'use strict';
