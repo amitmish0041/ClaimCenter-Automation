@@ -16,7 +16,7 @@ const ccUrl = () => `https://cc-${TIER()}-dngldev.donegal.beta5-andromeda.guidew
 const sessionFile = () => path.join(os.homedir(), '.claimcenter-runner', `cc-cloud-sso-${TIER()}.json`);
 const creds = () => (TIER() === 'dev'
   ? { user: process.env.CC_DEV_USER, pass: process.env.CC_DEV_PASS }
-  : { user: process.env.CC_USER, pass: process.env.CC_PASS });
+  : { user: process.env.CC_TEST_USER || process.env.CC_USER, pass: process.env.CC_TEST_PASS || process.env.CC_PASS });
 const SSO_URL = /okta\.com|sso\.donegalgroup|login\.microsoftonline|\/authorize\b|saml/i;
 
 /** New browser context with the saved SSO session; throws a clear error if it was never captured. */
