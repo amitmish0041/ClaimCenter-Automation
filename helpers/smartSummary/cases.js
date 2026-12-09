@@ -119,6 +119,17 @@ const CASES = [
 
   // ── GCCM-1108 Coverage Verification - UAT ───────────────────────────────────────────────────────────────────────
   { id: 'COV', story: S[1108], kind: 'notes', title: 'Coverage Analysis tab renders a verdict per exposure', data: 'CA claim with exposures' },
+  { id: 'FE-SS-066', story: S[1108], kind: 'cov', title: 'Coverage Analysis on a claim with no exposures shows "nothing to analyze"', data: 'CA claim with no exposures (--covnone)' },
+  { id: 'FE-SS-067', story: S[1108], kind: 'cov', title: 'One coverage verdict per exposure on a multi-exposure claim', data: 'CA claim with 2+ exposures (--covmulti)' },
+  { id: 'FE-SS-068', story: S[1108], kind: 'cov', title: 'Each verdict names the exposure coverage shown in ClaimCenter', data: 'CA claim with exposures' },
+  { id: 'FE-SS-069', story: S[1108], kind: 'cov', title: 'Verdict is consistent with the policy (covered vs excluded/denied)', data: 'CA claim with exposures; reviewer confirms against the policy' },
+  { id: 'FE-SS-070', story: S[1108], kind: 'cov', title: 'Report draws on claim documents (police report, estimate, medical report)', data: 'CA claim with ImageRight PR/EST/APPR/MEDR documents (--covdocs)' },
+  { id: 'FE-SS-071', story: S[1108], kind: 'cov', title: '"Save as note" writes the report to the claim notes', data: 'CA claim with exposures' },
+  { id: 'FE-SS-072', story: S[1108], kind: 'cov', title: '"Collapse all" / expand controls work', data: 'CA claim with exposures' },
+  { id: 'FE-SS-073', story: S[1108], kind: 'cov', title: 'AI-mistakes disclaimer is shown on the report', data: 'any claim' },
+  { id: 'FE-SS-074', story: S[1108], kind: 'cov', title: 'Re-opening the tab gives a consistent verdict', data: 'CA claim with exposures' },
+  { id: 'FE-SS-075', story: S[1108], kind: 'blocked', title: 'Coverage Analysis on Property / HO / WC claims', data: 'Out of the current CA-only scope' },
+  { id: 'FE-SS-076', story: S[1108], kind: 'blocked', title: 'User without access does not see the Coverage Analysis tab', data: 'Needs a second SSO identity (see FE-SS-014)' },
 ];
 
 module.exports = { CASES, STORY_TITLES };

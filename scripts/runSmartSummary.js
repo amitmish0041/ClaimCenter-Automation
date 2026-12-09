@@ -31,6 +31,9 @@ const CLAIMS = {
   nodata: arg('nodata') || fromPool('nodata') || 'CA-IN-04-26-0000746',
   existing: arg('docs') || 'CA-IN-04-26-0000201',
   largenotes: arg('largenotes') || fromPool('largenotes') || '',
+  covnone: arg('covnone') || '',
+  covmulti: arg('covmulti') || '',
+  covdocs: arg('covdocs') || '',
 };
 const NOTE_TARGET = Number(arg('notes') || 110);
 const LOSS_DESC = /rear-ended|red light|neck pain/i; // what the FNOL description of the topsheet claim says
@@ -71,7 +74,7 @@ async function withClaim(browser, claim, fn) {
 }
 
 async function run() {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: !process.argv.includes('--headed') });
   const docState = {}; // claim -> readDocuments()
   try {
     // ── FE-SS-004 / 005: Top Sheet generated, facts match the claim file ────────────────────────────────────────────
@@ -301,6 +304,97 @@ async function run() {
         await shot(page, 'COV-coverage-analysis');
         rec('COV', 'Coverage Analysis tab renders (reference, UC-2)', CLAIMS.existing, cv.done ? 'REVIEW' : 'FAIL', [check('Analysis finished', cv.done, 'report rendered', `${Math.round(cv.ms / 1000)}s`), check('Report content', null, 'coverage verdict per exposure', cv.raw.slice(0, 1500))]);
       });
+    }
+
+    // ── GCCM-1108 Coverage Analysis cases (FE-SS-066..076) ───────────────────────────────────────────────────────────
+    const covIds = CASES.filter((c) => c.story === CASE['FE-SS-066'].story && /^FE-SS-0(6[6-9]|7\d)$/.test(c.id)).map((c) => c.id);
+    if (covIds.some(want)) {
+      const ccExposures = (page) => page.locator('[id*="ExposuresLV"] tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.innerText.trim())).filter((c) => c.length > 6 && /^\d+$/.test(c[1] || c[2] || '')));
+      const coverageOf = (cells) => cells.find((c, i) => i > 3 && /Liability|Collision|Comprehensive|Medical|PIP|Uninsured|Underinsured|Single Limit|Silver|Rental|Towing|Damage|Bodily|Property/i.test(c)) || '';
+      const tags = (t) => (t.match(/^(COVERED|NOT COVERED|UNCLEAR|EXCLUDED|LIKELY COVERED|PARTIALLY COVERED|DENIED|POTENTIALLY COVERED)$/gm) || []).map((x) => x.trim());
+      const report = (raw) => raw.replace(/^[\s\S]*?Coverage Analysis Report/, '').replace(/Guidewire AI can make mistakes[\s\S]*$/, '').trim();
+      const runCov = async (claim, fn) => withClaim(browser, claim, async (ctx) => {
+        await ctx.page.getByText('Overview', { exact: true }).first().click().catch(() => {}); await ctx.page.waitForTimeout(3000);
+        const exps = await ccExposures(ctx.page).catch(() => []);
+        const fr = await ss.openSummarizer(ctx.page);
+        const cv = await ss.readCoverage(fr); timing('coverage', cv.ms, claim, 'FE-SS-066..074');
+        return fn({ ...ctx, fr, exps, cv, body: report(cv.raw) });
+      }).catch((e) => { for (const id of covIds.filter(want)) if (!results.some((r) => r.id === id)) rec(id, CASE[id].title, claim, 'ERROR', [], e.message.split('\n')[0]); });
+
+      if (want('FE-SS-066') && CLAIMS.covnone) await runCov(CLAIMS.covnone, async ({ page, exps, cv, body }) => {
+        await shot(page, 'FE-SS-066-no-exposures');
+        const c = [check('Claim has no exposures in CC', exps.length === 0, 0, exps.length), check('Analysis finished', cv.done, 'done', `${Math.round(cv.ms / 1000)}s`), check('"Nothing to analyze" message', /No exposures have been recorded|nothing to analyze/i.test(body), 'No exposures ... nothing to analyze', body.slice(0, 300))];
+        rec('FE-SS-066', CASE['FE-SS-066'].title, CLAIMS.covnone, verdictOf(c), c);
+      });
+
+      const main = CLAIMS.covmulti || CLAIMS.existing;
+      if (['FE-SS-067', 'FE-SS-068', 'FE-SS-069', 'FE-SS-071', 'FE-SS-072', 'FE-SS-073', 'FE-SS-074'].some(want)) await runCov(main, async ({ page, fr, exps, cv, body }) => {
+        await shot(page, 'FE-SS-067-coverage-report');
+        const covs = [...new Set(exps.map(coverageOf).filter(Boolean))];
+        const claimants = [...new Set(exps.map((e) => e[e.length - 3] || '').filter(Boolean))];
+        if (want('FE-SS-067')) {
+          const said = Number((body.match(/(\d+) exposure\(s\) analyzed/) || [])[1] || 0); const heads = new Set((body.match(/Exposure (\d+) —/g) || [])).size; const mentions = Math.min(said, heads);
+          const c = [check('Claim has 2+ exposures', exps.length >= 2, '>= 2', exps.length), check('Analysis finished', cv.done, 'done', `${Math.round(cv.ms / 1000)}s`), check('Report analyzed every CC exposure', exps.length > 0 && said === exps.length && heads === exps.length, `${exps.length} analyzed, ${exps.length} headings`, `${said} analyzed, ${heads} headings`), check('Report text', null, 'one verdict per exposure', body.slice(0, 1500))];
+          rec('FE-SS-067', CASE['FE-SS-067'].title, main, verdictOf(c), c);
+        }
+        if (want('FE-SS-068')) {
+          const missing = covs.filter((cv2) => !body.toLowerCase().includes(cv2.toLowerCase().slice(0, 12)));
+          const c = [check('CC coverages found', covs.length > 0, '>= 1', covs.join(', ')), check('Every CC coverage named in the report', covs.length > 0 && !missing.length, 'all named', missing.length ? `missing: ${missing.join(', ')}` : 'all named')];
+          rec('FE-SS-068', CASE['FE-SS-068'].title, main, verdictOf(c), c, `claimants: ${claimants.join(', ')}`);
+        }
+        if (want('FE-SS-069')) rec('FE-SS-069', CASE['FE-SS-069'].title, main, 'REVIEW', [check('Verdicts (compare with policy)', null, 'covered/excluded matches the policy', body.slice(0, 2000))]);
+        if (want('FE-SS-073')) {
+          const c = [check('Disclaimer shown', /Guidewire AI can make mistakes/i.test(cv.raw), 'Guidewire AI can make mistakes...', (cv.raw.match(/Guidewire AI can make mistakes[^\n]*/) || ['not found'])[0])];
+          rec('FE-SS-073', CASE['FE-SS-073'].title, main, verdictOf(c), c);
+        }
+        if (want('FE-SS-072')) {
+          const len0 = (await ss.text(fr)).length;
+          const col = fr.getByRole('button', { name: /Collapse all/i }).first();
+          const has = await col.count();
+          if (has) { await col.click(); await page.waitForTimeout(1500); }
+          const len1 = (await ss.text(fr)).length;
+          const exp = fr.getByRole('button', { name: /Expand all/i }).first();
+          const hasExp = await exp.count();
+          if (hasExp) { await exp.click(); await page.waitForTimeout(1500); }
+          const len2 = (await ss.text(fr)).length;
+          await shot(page, 'FE-SS-072-expanded');
+          const c = [check('"Collapse all" button present', !!has, 'present', has ? 'present' : 'missing'), check('Collapse hides report detail', has && len1 < len0, `< ${len0} chars`, `${len1} chars`), check('Expand restores detail', hasExp && len2 >= len0 * 0.9, `~${len0} chars`, hasExp ? `${len2} chars` : '"Expand all" button missing')];
+          rec('FE-SS-072', CASE['FE-SS-072'].title, main, verdictOf(c), c);
+        }
+        if (want('FE-SS-074')) {
+          await ss.tab(fr, 'Overview'); await page.waitForTimeout(2000);
+          const cv2 = await ss.readCoverage(fr); const body2 = report(cv2.raw);
+          const verdictWords = (t) => (t.match(/\b(covered|not covered|excluded|denied|likely covered|potentially|insufficient|unclear|applies|does not apply)\b/gi) || []).map((x) => x.toLowerCase()).join(',');
+          const c = [check('Second analysis finished', cv2.done, 'done', `${Math.round(cv2.ms / 1000)}s`), check('Same verdict labels both times', [...new Set(tags(cv.raw))].sort().join(',') === [...new Set(tags(cv2.raw))].sort().join(','), [...new Set(tags(cv.raw))].join(', ') + ' (' + tags(cv.raw).length + ' provisions)', [...new Set(tags(cv2.raw))].join(', ') + ' (' + tags(cv2.raw).length + ' provisions)'), check('Same number of provisions assessed', tags(cv.raw).length === tags(cv2.raw).length ? true : null, tags(cv.raw).length, tags(cv2.raw).length), check('Second report', null, 'consistent with the first', body2.slice(0, 1200))];
+          rec('FE-SS-074', CASE['FE-SS-074'].title, main, verdictOf(c), c);
+        }
+        if (want('FE-SS-071')) {
+          const btn = fr.getByRole('button', { name: /Save as note/i }).first();
+          const has = await btn.count();
+          if (has) { await btn.click(); await page.waitForTimeout(2000); await fr.locator('textarea').last().fill('FE-SS-071 automation: coverage analysis saved as note').catch(() => {}); await fr.getByRole('button', { name: /^Save$/ }).last().click().catch(() => {}); await page.waitForTimeout(6000); }
+          const msg = (await ss.text(fr)).match(/[^\n]*(saved|note)[^\n]*/gi) || [];
+          await shot(page, 'FE-SS-071-save-as-note');
+          await page.getByText('Notes', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(4000);
+          const notes = await page.locator('body').innerText();
+          const found = /coverage analysis/i.test(notes);
+          await shot(page, 'FE-SS-071-claim-notes');
+          const c = [check('"Save as note" button present', !!has, 'present', has ? 'present' : 'missing'), check('Coverage note on the claim', found, 'note mentioning Coverage Analysis', found ? 'found on Notes' : 'not found'), check('Confirmation', null, 'saved message', msg.slice(-3).join(' / '))];
+          rec('FE-SS-071', CASE['FE-SS-071'].title, main, verdictOf(c), c);
+        }
+      });
+
+      if (want('FE-SS-070')) {
+        if (!CLAIMS.covdocs) rec('FE-SS-070', CASE['FE-SS-070'].title, '', 'BLOCKED', [], 'No CA claim with police report / estimate / medical report documents visible to the Summarizer yet (pass --covdocs=<claim>).');
+        else await runCov(CLAIMS.covdocs, async ({ page, fr, cv, body: b0 }) => { let body = b0;
+          const d = await ss.readDocuments(fr);
+          await shot(page, 'FE-SS-070-coverage-docs');
+          await ss.readCoverage(fr); await fr.getByRole('button', { name: /Expand all/i }).first().click().catch(() => {}); await page.waitForTimeout(1500); await fr.getByText(/^Sources \(\d+\)/).first().click().catch(() => {}); await page.waitForTimeout(1500); const full = await ss.text(fr); const cites = /police report|repair estimate|estimate of record|apprais|medical (report|record)/i.test(full.replace(/Data gaps[\s\S]*?Policy References/g, '')); body = full.replace(/^[\s\S]*?Coverage Analysis Report/, '').slice(0, 6000);
+          const c = [check('Documents listed in Smart Claim Overview', !d.none && /\d+ documents?/i.test(d.raw), 'type groups with documents', (d.raw.match(/[A-Z][A-Za-z ]+?\s+\d+ documents?/g) || ['none']).join(', ')), check('Report refers to documents', cites, 'mentions police report / estimate / medical report', cites ? 'yes' : 'no'), check('Report text', null, 'uses document facts', body.slice(0, 1500))];
+          rec('FE-SS-070', CASE['FE-SS-070'].title, CLAIMS.covdocs, verdictOf(c), c);
+        });
+      }
+      if (want('FE-SS-075')) rec('FE-SS-075', CASE['FE-SS-075'].title, '', 'BLOCKED', [], 'Out of scope for this pass (commercial auto only).');
+      if (want('FE-SS-076')) rec('FE-SS-076', CASE['FE-SS-076'].title, '', 'BLOCKED', [], 'Needs a second SSO identity without Smart Claim Overview access (same blocker as FE-SS-014).');
     }
 
     // ── GCCM-1099 SLA timings (from this run) + GCCM-1101 business sign-off ──────────────────────────────────────────
