@@ -390,7 +390,19 @@ async function loginAsUser(page, username, password) {
 // into further workflow (add exposure, reassign, add reserve, ...) on an
 // already-created claim instead of running full FNOL every time - saves both
 // time and avoids spending down real policy/claimant test data.
+// One full retry (2026-12-09 review: "search ran but no result row" hit 10 different claims once each over 3 weeks, each
+// of which opened fine on its other runs - a slow results grid, not the claim).
 async function openExistingClaim(page, claimNumber) {
+  try {
+    return await openExistingClaimOnce(page, claimNumber);
+  } catch (e) {
+    if (!/openExistingClaim: (search ran but no result row|no Search navigation)/.test(e.message)) throw e;
+    console.log(`openExistingClaim: ${claimNumber} not opened (${e.message.slice(0, 80)}) - searching once more`);
+    await page.waitForTimeout(3000);
+    return openExistingClaimOnce(page, claimNumber);
+  }
+}
+async function openExistingClaimOnce(page, claimNumber) {
   // Clear any masks left by the previous test's server-side operations
   // (void payment, wizard cancel, close exposure, etc.).  waitForSelector with
   // a short timeout is used everywhere in the suite and only watches ONE mask;

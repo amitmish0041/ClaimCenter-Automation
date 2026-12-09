@@ -32,12 +32,16 @@ function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 // through but the wizard never opened, and the run died 15s later on "waiting for getByRole('tab', { name:
 // 'Select Template' })" with no clue why. Now: wait for the tab, retry the whole menu sequence once (closing
 // any half-open menu), and if it still isn't there save a screenshot and say what didn't open.
-async function openCreateFromTemplate(page) {
+// reopenClaim (optional): opens the scenario's claim again. 2026-12-08/09 (DIG52-GL-PA, DIG186-PR-PA): the page had dropped
+// back to the Desktop, so the Actions menu was the Desktop's and the reload on attempt 3 only reloaded the Desktop.
+async function openCreateFromTemplate(page, { reopenClaim } = {}) {
   const tab = page.getByRole('tab', { name: L.selectTemplate.tab, exact: true });
   // 3 attempts, reloading the claim before the last one (DIG219-WC-PA 2026-11-02: both menu retries missed on a slow
   // ClaimCenter; the same claim opened the wizard first time when re-run).
   for (let attempt = 1; attempt <= 3; attempt++) {
-    if (attempt === 3) {
+    if (attempt >= 2 && reopenClaim) {
+      await reopenClaim().catch((e) => console.log(`[SmartComm] Reopening the claim before retrying failed: ${String(e.message).slice(0, 200)}`));
+    } else if (attempt === 3) {
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.waitForTimeout(3000);
     }

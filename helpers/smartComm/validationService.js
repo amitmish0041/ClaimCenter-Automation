@@ -786,7 +786,7 @@ async function runScenario(page, { template, scenario, requirements, recipientEm
     // time (CONFIRMED 2026-10-16/17: WC-DE-01-26-0747131, DIG23DE's third scenario — and then every WC-DE backup claim
     // too). Per user direction, retry on claims of OTHER LOBs (scenarioService's otherLobAlternates) instead.
     try {
-      await documentService.openCreateFromTemplate(page);
+      await documentService.openCreateFromTemplate(page, { reopenClaim: () => openExistingClaim(page, scenario.testData.claimNumber) });
     } catch (err) {
       if (!/CREATE_FROM_TEMPLATE_NOT_OPENED/.test(err.message) || !(await hasApplicationError(page))) throw err;
       const failedClaim = scenario.testData.claimNumber;
@@ -799,7 +799,7 @@ async function runScenario(page, { template, scenario, requirements, recipientEm
         const altCaptured = await claimSummaryService.captureClaimSummary(page);
         if (unsuitable(altCaptured)) continue;
         const altRoles = await claimSummaryService.capturePartiesRoles(page);
-        if (!(await documentService.openCreateFromTemplate(page).then(() => true, () => false))) continue;
+        if (!(await documentService.openCreateFromTemplate(page, { reopenClaim: () => openExistingClaim(page, alt.claimNumber) }).then(() => true, () => false))) continue;
         scenario.testData = alt;
         base.claimNumber = alt.claimNumber;
         base.originalClaimNumber = failedClaim;
@@ -857,7 +857,10 @@ async function runScenario(page, { template, scenario, requirements, recipientEm
         partiesRoles,
       });
       if (additionalRecipient) {
-        await documentService.setRowMailOptions(page, additionalRecipient.name, { log: scenarioLog });
+        // Same Return Envelope / Certified Mail as the primary (2026-12-09 DIG57-WC-DE: the agent copy "PRATT INSURANCE INC" was
+        // left at Certified Mail = No and ClaimCenter refused it - "Certified Mail is required for recipient ... Print" - while
+        // the primary already had Yes, so the Certified Mail retry never ran).
+        await documentService.setRowMailOptions(page, additionalRecipient.name, { returnEnvelope: variant.returnEnvelope, certifiedMail: variant.certifiedMail, log: scenarioLog });
         await documentService.setEmail(page, recipientEmail, additionalRecipient.name);
         // Agent Number prints only when the copy goes to the agent — DIG148 AUTO-PA 2026-11-03 copied "MARK ANTOLICK"
         // (no Producer on the claim) and Agent Number was a false FAIL. Unknown roles keep the old behaviour.
