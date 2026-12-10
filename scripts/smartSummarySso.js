@@ -8,6 +8,12 @@ await p.goto(URL);await p.waitForTimeout(5000);
 // FE testing always runs as the user's own login (CC_TEST_USER / CC_DEV_USER), never the shared benjsmit account.
 require('dotenv').config({path:path.join(__dirname,'..','.env'),quiet:true});const tier=process.env.CC_TIER||'dev';const U=tier==='dev'?process.env.CC_DEV_USER:process.env.CC_TEST_USER;const P=tier==='dev'?process.env.CC_DEV_PASS:process.env.CC_TEST_PASS;
 if(U&&P&&await p.locator('input[type=password]').count()){await p.locator('input[type=text], input[name*=username i]').first().fill(U);await p.locator('input[type=password]').first().fill(P);await p.keyboard.press('Enter');await p.waitForTimeout(5000);console.log('LOGGED IN AS',U);}
+
+// Open a claim and Smart Claim Overview, and pre-fill the user's SSO e-mail (SSO_EMAIL) on the Okta page; password/MFA stay manual.
+const EMAIL=process.env.SSO_EMAIL||'amitmishra@donegalgroup.com';const CLAIM=process.env.SSO_CLAIM||'CA-PA-01-26-0748955';
+try{const ss=require('../helpers/smartSummary/smartSummary');await ss.openClaim(p,CLAIM);await p.getByText('Smart Claim Overview',{exact:true}).first().click({timeout:15000});console.log('OPENED Smart Claim Overview on',CLAIM);}catch(e){console.log('open claim manually:',e.message.split('\n')[0]);}
+const filled=new WeakSet();const fillEmail=async()=>{for(const pg of ctx.pages())for(const fr of pg.frames()){try{const box=fr.locator('input[name="identifier"], input[name="username"], input[type="email"], input[autocomplete="username"]').first();if(!filled.has(fr)&&/okta|sso|login\.microsoftonline/i.test(fr.url())&&await box.isVisible({timeout:300})){await box.fill(EMAIL);filled.add(fr);const nx=fr.locator('input[type="submit"], button[type="submit"]').first();if(await nx.isVisible().catch(()=>false))await nx.click().catch(()=>{});console.log('FILLED SSO e-mail');}}catch(e){}}};
+const emailTimer=setInterval(()=>fillEmail().catch(()=>{}),2000);b.on('disconnected',()=>clearInterval(emailTimer));
 console.log('READY: sign in, open a CA claim, click Smart Claims Overview, sign in there, then close the window.');
 const urls=new Set();ctx.on('page',np=>np.on('framenavigated',f=>urls.add(f.url().split('?')[0])));p.on('framenavigated',f=>urls.add(f.url().split('?')[0]));
 let open=true;b.on('disconnected',()=>open=false);

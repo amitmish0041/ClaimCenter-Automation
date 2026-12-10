@@ -70,7 +70,9 @@ function ocrContainsInOrder(ocrText, expected) {
   const want = (String(expected || '').toLowerCase().match(/[a-z0-9]+/g) || []).map(fold).filter((w) => w.length >= 2);
   if (want.length < 2) return false;
   const toks = (String(ocrText || '').toLowerCase().match(/[a-z0-9]+/g) || []).map(fold).filter(Boolean);
-  const same = (o, w) => o === w || (w.length >= 4 && Math.abs(o.length - w.length) <= 1 && editDistance(o, w) <= (w.length >= 7 ? 2 : 1));
+  // A 2-3 letter word with its first or last letter lost next to a box/border ("IN OUR" read as "N OUR", DIG190/191/196
+  // print run 12/09) still matches; a different short word ("ON" for "IN") doesn't.
+  const same = (o, w) => o === w || (w.length <= 3 && o.length === w.length - 1 && o.length > 0 && (w.endsWith(o) || w.startsWith(o))) || (w.length >= 4 &&Math.abs(o.length - w.length) <= 1 && editDistance(o, w) <= (w.length >= 7 ? 2 : 1));
   for (let s = 0; s < toks.length; s++) {
     if (!same(toks[s], want[0])) continue;
     let i = s; let ok = true;
