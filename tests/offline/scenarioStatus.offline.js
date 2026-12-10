@@ -67,3 +67,12 @@ test('a passing document stays PASS when its only BLOCKED rows are "not verifiab
   assert.equal(v.rollUpScenario([row('PASS'), nv, v.metadataUnavailableCheck('x')]).status, 'BLOCKED');
   assert.equal(v.rollUpScenario([row('FAIL'), nv]).status, 'FAIL');
 });
+
+test('a value row judged on a field the tool paired with its neighbour is BLOCKED, not FAIL (DIG63 Payer Name, print run 12/09)', () => {
+  const xp = { ...row('FAIL', 'XP8'), expected: 'DITCHEY GEIGER LLC', intentionalEdit: true, editHitIds: ['INT2'] };
+  const other = { ...row('FAIL', 'XP9'), expected: 'x', intentionalEdit: true, editHitIds: ['INT5'] };
+  v.markMispairedValueRows([xp, other], [{ id: 'INT2', mispairedWith: 'another payload value ("allstate")' }, { id: 'INT5' }]);
+  assert.equal(xp.result, 'BLOCKED');
+  assert.equal(other.result, 'FAIL');
+  assert.equal(v.rollUpScenario([row('PASS'), xp]).status, 'PASS');
+});

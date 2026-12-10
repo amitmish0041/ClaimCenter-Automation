@@ -426,7 +426,7 @@ function buildEditedFieldChecks(interactiveChecks, { rawPayloadRoot, payload, re
       const shape = /^\[?\s*(?:\(?\d{3}\)?[\s.-]?\d{3}-\d{4}(?:\s*x\d+)?|(?:19|20)\d{2})\s*\]?$/i.test(before.trim()) && !/\d/.test(src.value) ? 'a phone number / year' : null;
       const inPayload = !other && !shape ? payloadValueMatching(beforeText) : null;
       mispairedWith = other ? `the claim's ${other.name}` : shape || (inPayload && !src.values.some((v) => sameValue(inPayload, v)) ? `another payload value ("${inPayload}")` : null);
-      if (mispairedWith) beforeState = 'mispaired';
+      if (mispairedWith) { beforeState = 'mispaired'; c.mispairedWith = mispairedWith; }
     }
     // A checkbox ("[ ]" ticked with "X" — DIG219's "Return to work" boxes) has no ClaimCenter value; whatever its label
     // matched in the dictionary, only the label and the X in the PDF apply.
@@ -1294,6 +1294,7 @@ async function runScenario(page, { template, scenario, requirements, recipientEm
     validations.push(...buildEditedFieldChecks(interactiveChecks, {
       rawPayloadRoot, payload, recipient, additionalRecipient, testData: effectiveTestData, digNumber: template.digNumber, sourceFile, requirements,
     }));
+    markMispairedValueRows(validations, interactiveChecks);
     if (base.claimFallbackNote) {
       validations.push({ id: 'DATA2', description: 'The scenario ran on its own test claim', expected: `Claim ${base.originalClaimNumber}`, actual: `Backup claim ${base.claimNumber}`, result: 'SKIPPED', reason: base.claimFallbackNote });
     }
@@ -2906,6 +2907,19 @@ function verifyInteractiveEditsInPdf(interactiveChecks, pdfText, log) {
 // as SKIPPED (same status already used elsewhere for "not applicable to this run", not a content problem).
 // Only reaches an edit already CONFIRMED (via verifyInteractiveEditsInPdf, above) to be in the real PDF —
 // an edit that didn't survive stays a genuine FAIL instead of being explained away.
+// A value row judged on a field whose EDIT row found the tool paired it with the neighbouring field (it showed another
+// payload value) can't be judged either - BLOCKED, not FAIL (DIG63 "Payer Name" = "[allstate]", print run 12/09).
+function markMispairedValueRows(validations, interactiveChecks) {
+  const bad = new Map((interactiveChecks || []).filter((c) => c.mispairedWith).map((c) => [c.id, c.mispairedWith]));
+  for (const v of validations) {
+    if (v.result !== 'FAIL' || !v.intentionalEdit || !(v.editHitIds || []).length) continue;
+    const hit = v.editHitIds.find((id) => bad.has(id));
+    if (!hit) continue;
+    v.result = 'BLOCKED';
+    v.reason = `Before the edit, ${hit} showed ${bad.get(hit)}, so this tool paired the "${v.expected}" row with the neighbouring field. Can't be judged here; not a template defect (no ClaimCenter/payload value to compare).`;
+  }
+}
+
 function annotateInteractiveEditFailures(validations, interactiveChecks) {
   // Checks the raw observed facts (a real edit, confirmed present in the PDF by verifyInteractiveEditsInPdf
   // above), not `result` — which no longer means "successfully edited" for an unmatched field (SKIPPED by
@@ -2992,6 +3006,7 @@ function annotateInteractiveEditFailures(validations, interactiveChecks) {
     // it — DIG40 2026-10-30 was judged on the policy number the field held. Leave it to the static-text verdict.
     if (/^(static content must appear|label ")/i.test(v.description || '') && !beforeOk) continue;
     v.intentionalEdit = true; // report renderers: still show Expected/Actual for this one
+    v.editHitIds = hits.map((h) => h.id);
     v.actual = `Before edit: "${beforeValues.join(' ')}" → after edit: "${editedValue}"`;
     // The field was picked by its label, but what it held has the wrong SHAPE for this value — a year/number/state code
     // where a name or make was expected (DIG75 "Vehicle Make" = "[2002]", DIG57 "Claimant Name" = "[DE]", 2026-10-30):
@@ -3408,7 +3423,7 @@ function buildMetadataChecks(meta, { template, claimNumber }) {
 
 module.exports = {
   validateTemplate,
-  _test: {
+  _test: { markMispairedValueRows,
     recipientRoleFromTechnicalName, knownValueRole, assignByKnownValue, fieldConcept, buildMetadataChecks, buildEditValue, verifyInteractiveEditsInPdf,
     annotateInteractiveEditFailures, runLayoutChecks, payloadUnavailableCheck, metadataUnavailableCheck, rollUpScenario,
     buildXpathRequirements, linkTextFieldsToDictionary, printedNumberForms,
