@@ -168,7 +168,9 @@ function shareRun(templates, meta = {}) {
   try {
     const os = require('os');
     const base = process.env.SMARTCOMM_SHARED_RUNS_DIR || DEFAULT_SHARED_RUNS_DIR;
-    if (!fs.existsSync(path.parse(path.resolve(base)).root)) return null; // drive not mapped on this PC
+    // Drive not mapped, or the team folder isn't visible to this person: skip. Creating its parents made ShareFile pop up
+    // "Folder creation failed" (2026-12-15).
+    if (!fs.existsSync(base) && !fs.existsSync(path.dirname(path.resolve(base)))) return null;
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;

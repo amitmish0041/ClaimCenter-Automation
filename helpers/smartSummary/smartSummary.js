@@ -14,6 +14,14 @@ const fs = require('fs');
 const TIER = () => (process.env.CC_TIER || 'dev').toLowerCase();
 const ccUrl = () => `https://cc-${TIER()}-dngldev.donegal.beta5-andromeda.guidewire.net/ClaimCenter.do`;
 const sessionFile = () => path.join(os.homedir(), '.claimcenter-runner', `cc-cloud-sso-${TIER()}.json`);
+
+// FE testing always runs as the user's own login, never the shared benjsmit account: point the default CC login
+// (used by claimCenterBase re-authentication after a session expiry/restart) at CC_TEST_* / CC_DEV_*.
+try { require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env'), quiet: true }); } catch (_) { /* optional */ }
+{
+  const own = TIER() === 'dev' ? ['CC_DEV_USER', 'CC_DEV_PASS'] : ['CC_TEST_USER', 'CC_TEST_PASS'];
+  if (process.env[own[0]] && process.env[own[1]]) { process.env.CC_USER = process.env[own[0]]; process.env.CC_PASS = process.env[own[1]]; }
+}
 const creds = () => (TIER() === 'dev'
   ? { user: process.env.CC_DEV_USER, pass: process.env.CC_DEV_PASS }
   : { user: process.env.CC_TEST_USER || process.env.CC_USER, pass: process.env.CC_TEST_PASS || process.env.CC_PASS });
