@@ -1,5 +1,6 @@
 // scripts/smartSummarySso.js - headed, once per tier: sign in to the Smart Claim Overview (SSO) so runSmartSummary.js can reuse the session.
 //   CC_TIER=dev node scripts/smartSummarySso.js   -> log in, open a claim, click Smart Claim Overview, finish SSO, close the window.
+process.env.CC_ENV='cloud'; // Smart Claim Overview exists only in CC Cloud; .env may default to on-prem
 const { chromium } = require('playwright'); const os=require('os'),path=require('path'),fs=require('fs');
 const S=path.join(os.homedir(),'.claimcenter-runner',`cc-cloud-sso-${process.env.CC_TIER||'dev'}.json`);
 const URL=`https://cc-${process.env.CC_TIER||'dev'}-dngldev.donegal.beta5-andromeda.guidewire.net/ClaimCenter.do`;

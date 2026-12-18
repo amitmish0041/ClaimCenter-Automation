@@ -154,31 +154,68 @@ async function regenerate(fr, { timeout = 240000 } = {}) {
 }
 
 /** Documents tab: rows of the document grid + generated summaries list. */
+/** IR doc type code -> the category the business uses (PR police, EST/APPR vehicle damage, MEDR/CWMR medical). */
+const IR_CATEGORY = { PR: 'police report', EST: 'vehicle damage report repair estimate', APPR: 'vehicle damage report appraisal estimate', MEDR: 'medical report', CWMR: 'medical report' };
+
+/** The Documents tab groups documents by type (collapsed): expand every group so the document rows are available. */
+async function expandAllGroups(fr) {
+  for (let k = 0; k < 20; k++) {
+    const t = fr.locator('button.rae__DocumentsPage__expandToggle[aria-label^="Expand"]');
+    if (!(await t.count())) break;
+    await t.first().click({ force: true }).catch(() => {});
+    await fr.page().waitForTimeout(600);
+  }
+}
+
+/** One entry per document: { g: group index, r: row index, group, name, type (IR code), status, text }. */
+async function docRows(fr) {
+  await expandAllGroups(fr);
+  return fr.locator('.rae__DocumentsPage__groupSection').evaluateAll((secs) => secs.flatMap((sec, g) => {
+    const group = (sec.querySelector('.rae__DocumentsPage__groupName') || {}).innerText || '';
+    return [...sec.querySelectorAll('tbody tr')].map((tr, r) => {
+      const c = [...tr.querySelectorAll('td')].map((td) => td.innerText.trim());
+      return { g, r, group, cells: c };
+    });
+  })).then((rows) => rows.map((x) => {
+    const [name = '', type = '', when = '', by = '', ver = '', status = ''] = x.cells.filter(Boolean).length >= 6 ? x.cells.filter((c, i) => i > 0 || c) : x.cells;
+    const cat = IR_CATEGORY[type.toUpperCase()] || '';
+    return { g: x.g, r: x.r, group: x.group, name, type, when, by, ver, status, text: [x.group, name, type, cat, when, by, ver, status].join(' | ') };
+  }));
+}
+
 async function readDocuments(fr) {
   await tab(fr, 'Documents');
-  await fr.page().waitForTimeout(2500);
+  // The document list loads slowly (up to ~20 s): wait for the groups or the explicit "No documents found".
+  for (let i = 0; i < 12; i++) {
+    await fr.page().waitForTimeout(2000);
+    const cur = await text(fr);
+    if (/No documents found/i.test(cur) || (await fr.locator('.rae__DocumentsPage__groupSection').count()) > 0) break;
+  }
   const s = await text(fr);
   const none = /No documents found/i.test(s);
-  const rows = none ? [] : await fr.locator('table tbody tr, [role=row]').evaluateAll((trs) => trs.map((tr) => tr.innerText.replace(/\s*\n\s*/g, ' | ').trim()).filter((x) => x && !/^Name|^Document/i.test(x)));
-  return { raw: s, none, rows, generated: between(s, 'Generated summaries', null) };
+  const docs = none ? [] : await docRows(fr);
+  return { raw: s, none, rows: docs.map((d) => d.text), docs, groups: [...new Set(docs.map((d) => d.group))], generated: between(await text(fr), 'Generated summaries', null) };
 }
 
 /** Select documents whose row text matches `match` (RegExp) and click Summarize; waits for a generated summary. */
 async function summarizeDocuments(fr, match, { timeout = 300000, limit = Infinity } = {}) {
   await tab(fr, 'Documents');
-  const rows = fr.locator('table tbody tr, [role=row]');
-  const n = await rows.count();
+  await fr.page().waitForTimeout(3000);
+  const docs = await docRows(fr);
+  const secs = fr.locator('.rae__DocumentsPage__groupSection');
   let picked = 0;
-  for (let i = 0; i < n && picked < limit; i++) {
-    const r = rows.nth(i);
-    const t = await r.innerText().catch(() => '');
-    if (!match.test(t)) continue;
-    const cb = r.locator('input[type=checkbox]').first();
-    if (await cb.count()) { await cb.check({ force: true }).catch(() => cb.click({ force: true })); picked++; }
+  for (const d of docs) {
+    if (picked >= limit || !match.test(d.text)) continue;
+    const cb = secs.nth(d.g).locator('tbody tr').nth(d.r).locator('input[type=checkbox]').first();
+    if (await cb.count()) { await cb.click({ force: true }).catch(() => {}); picked++; }
   }
   if (!picked) return { picked: 0 };
+  await fr.page().waitForTimeout(1000);
+  const sel = (await text(fr)).match(/(\d+) documents? selected/i);
   const before = (await readDocuments(fr)).generated;
-  await fr.getByRole('button', { name: 'Summarize' }).click();
+  const btn = fr.getByRole('button', { name: 'Summarize', exact: true }).first();
+  if (!(await btn.isEnabled().catch(() => false))) return { picked, selected: sel ? Number(sel[1]) : 0, clickFailed: true };
+  await btn.click();
   const t0 = Date.now();
   let after = before;
   while (Date.now() - t0 < timeout) {
@@ -186,14 +223,21 @@ async function summarizeDocuments(fr, match, { timeout = 300000, limit = Infinit
     after = (await readDocuments(fr)).generated;
     if (after !== before && !/generating|in progress|pending/i.test(after)) break;
   }
-  return { picked, before, after, ms: Date.now() - t0 };
+  return { picked, selected: sel ? Number(sel[1]) : picked, before, after, ms: Date.now() - t0 };
 }
 
 /** Document Summary tab (enabled only once a document summary exists). */
 async function readDocumentSummary(fr) {
   const ok = await tab(fr, 'Document Summary');
   if (!ok) return { enabled: false, raw: '' };
-  const s = await text(fr);
+  // The summary text is fetched after the tab opens: wait while it loads, and retry once if it reports a failure.
+  let s = '';
+  for (let i = 0; i < 30; i++) {
+    await fr.page().waitForTimeout(3000);
+    s = await text(fr);
+    if (/Failed to load AI summary/i.test(s) && i === 6) { await tab(fr, 'Documents'); await tab(fr, 'Document Summary'); }
+    if (!/loading|generating|please wait/i.test(s) && s.replace(/Skip to.*|Overview|Documents|Document Summary|Coverage Analysis|Print \/ Export to PDF/g, '').trim().length > 20 && !/Failed to load AI summary/i.test(s)) break;
+  }
   const links = await fr.locator('a').evaluateAll((as) => as.map((a) => ({ text: a.innerText.trim(), href: a.href })).filter((a) => a.text));
   return { enabled: true, raw: s, links };
 }
